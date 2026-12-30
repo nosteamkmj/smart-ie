@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F17">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/ikon-192.png">
+<title>Smart IE - Production Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="lib/chart.js"></script>
+<script src="lib/lucide.js"></script>
+</head>
+<body data-role="">
+
+<!-- =============================== LOGIN =============================== -->
+<div id="login-view" class="min-h-screen flex items-center justify-center p-4 lg:p-8" style="background:#EEF4F0">
+  <div class="w-full max-w-[1280px] grid lg:grid-cols-[1fr_1.05fr] rounded-[24px] overflow-hidden" style="box-shadow:0 30px 70px rgba(15,31,23,.14)">
+    <div class="flex hide-lg flex-col justify-between p-12 text-white relative" style="background:radial-gradient(120% 90% at 20% 0%,#1B4D2E 0%,#0F1F17 55%,#0B1711 100%)">
+      <div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-[84px] h-[52px] rounded-xl bg-white flex items-center justify-center p-2"><img class="logo-kanindo w-full h-full object-contain" alt="Logo Kanindo"></div>
+            <div>
+              <div class="flex items-center gap-2"><span class="text-xl font-bold">Smart IE</span><span class="badge" data-appver style="background:rgba(74,222,128,.15);color:#4ADE80">v5.0</span></div>
+              <div class="text-xs tracking-[.12em] font-semibold" style="color:#7A9B87">INDUSTRIAL ENGINEERING DEPARTMENT</div>
+            </div>
+          </div>
+          <span class="badge" style="background:#172A20;color:#EAFBF1;border:1px solid #1E362A"><span class="dot" style="background:#4ADE80"></span>Think Smart</span>
+        </div>
+        <div class="mt-20">
+          <span class="badge" style="background:rgba(74,222,128,.12);color:#4ADE80"><i data-lucide="factory" class="i-sm"></i>Work Study</span>
+          <h2 class="mt-5 text-5xl font-extrabold tracking-tight leading-[1.05]">Measure. Balance. Improve.</h2>
+          <p class="mt-5 text-[15px] leading-relaxed max-w-md" style="color:#9DB8A8">Sistem terintegrasi pengukuran waktu siklus (time study), penyeimbangan lini produksi, dan pelacakan mutasi style antar line &mdash; satu sumber data untuk observer, admin IE, dan manajemen.</p>
+        </div>
+      </div>
+      <p class="text-xs mt-10 cr-line" style="color:#7A9B87" data-copyright data-no-i18n translate="no">&copy; 2026 <a href="mailto:azka.latif@ptkmj.com" target="_blank" rel="noopener" class="cr-author" title="azka.latif@ptkmj.com">Azka Latif Noor</a> - Industrial Engineering PT Kanindo Makmur Jaya</p>
+    </div>
+
+    <div class="bg-[#F4F8F5] flex items-center justify-center p-5 sm:p-10">
+      <form id="login-form" class="card w-full max-w-[520px] p-7 sm:p-10" onsubmit="window.handleLogin(event)" novalidate>
+        <div class="flex items-center justify-between gap-3"><div class="w-11 h-11 rounded-xl flex items-center justify-center" style="background:#DCEFE2"><i data-lucide="timer" style="color:#006B28"></i></div><div class="lang-seg" role="group" aria-label="Language"><button type="button" data-lang="id" data-no-i18n>ID</button><button type="button" data-lang="en" data-no-i18n>EN</button><button type="button" data-lang="ko" data-no-i18n>KR</button></div></div>
+        <h1 class="h1 mt-5">Masuk ke akun Anda</h1>
+        <p class="muted mt-1">Gunakan kredensial portal internal IE untuk otentikasi.</p>
+        <div class="mt-5 flex gap-3 p-3.5 rounded-xl text-[13px]" style="background:#FEF9C3;border:1px solid #FDE68A;color:#713F12">
+          <i data-lucide="triangle-alert" class="i-sm mt-0.5" style="color:#B45309"></i>
+          <span><b>Akun dinonaktifkan?</b> Hubungi Admin IE.</span>
+        </div>
+        <div class="field mt-5">
+          <label for="login-username" class="req">Username</label>
+          <div class="input-icon"><i data-lucide="id-card"></i><input id="login-username" class="input" autocomplete="username" placeholder="mis. admin" required></div>
+        </div>
+        <div class="field mt-4">
+          <label for="login-password" class="req">Kata Sandi</label>
+          <div class="input-icon relative"><i data-lucide="lock"></i>
+            <input id="login-password" type="password" class="input pr-12" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm absolute right-1 top-1/2 -translate-y-1/2" onclick="window.togglePassword()" aria-label="Tampilkan kata sandi"><i data-lucide="eye" id="login-eye"></i></button>
+          </div>
+        </div>
+        <div id="login-error" class="field-error hidden" role="alert"><i data-lucide="circle-x" class="i-sm mt-0.5"></i><span id="login-error-text"></span></div>
+        <div class="flex items-center justify-between mt-4 text-sm">
+          <label class="flex items-center gap-2 cursor-pointer min-h-[32px]"><input id="login-remember" type="checkbox" class="w-4 h-4 accent-[#006B28]" checked>Ingat sesi perangkat ini</label>
+          <button type="button" class="font-semibold text-[#006B28] hover:underline" onclick="window.toast('info','Hubungi Admin IE untuk reset kata sandi.')">Lupa kata sandi?</button>
+        </div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-xl w-full mt-6"><span>Masuk ke Dashboard</span><i data-lucide="arrow-right"></i></button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- =============================== MAIN ================================ -->
+<div id="main-view" class="hidden">
+  <aside id="sidebar" aria-label="Navigasi utama">
+    <div class="px-5 pt-5 pb-4 flex items-center gap-3">
+      <div class="w-[64px] h-[44px] rounded-lg bg-white flex items-center justify-center p-1.5 shrink-0"><img class="logo-kanindo w-full h-full object-contain" alt="Logo Kanindo"></div>
+      <div class="min-w-0">
+        <div class="font-bold text-[17px] leading-tight whitespace-nowrap">Smart IE</div>
+        <div class="text-[12px] leading-tight" style="color:#7A9B87">Production Analytics</div>
+        <div class="text-[10.5px] font-bold leading-tight mt-0.5" style="color:#4ADE80"><span data-appver>v5.0</span> &middot; <span id="mode-tag">Prod</span></div>
+      </div>
+    </div>
+    <nav class="flex-1 overflow-y-auto px-3 mt-4 space-y-1 scroll-thin" id="nav-list">
+      <button class="nav-btn" data-section="dashboard" onclick="window.navigateTo('dashboard')"><i data-lucide="layout-grid"></i>Dashboard</button>
+      <button class="nav-btn" data-section="master" onclick="window.navigateTo('master')"><i data-lucide="layers"></i>Master List</button>
+      <div id="nav-line-grp">
+        <button type="button" class="nav-grp-btn" id="nav-line-btn" aria-expanded="false" onclick="window.toggleNavGroup('line')"><i data-lucide="activity"></i><span>IE Line</span><i data-lucide="chevron-down" class="chev"></i></button>
+        <div class="nav-sub hidden" id="nav-line-sub">
+          <button class="nav-btn" data-section="stopwatch" onclick="window.navigateTo('stopwatch')"><i data-lucide="timer"></i>Observasi CT<span class="live-pill" id="nav-live"><span class="dot"></span>Live</span></button>
+          <button class="nav-btn" data-section="layout" onclick="window.navigateTo('layout')"><i data-lucide="workflow"></i>Layout Alur Proses</button>
+          <button class="nav-btn" data-section="report" onclick="window.navigateTo('report')"><i data-lucide="chart-no-axes-combined"></i>Cycle Time Report</button>
+          <button class="nav-btn" data-section="dpo" onclick="window.navigateTo('dpo')"><i data-lucide="gauge"></i>Daily Potensial Output</button>
+          <button class="nav-btn" data-section="bank" onclick="window.navigateTo('bank')"><i data-lucide="database"></i>Bank Data Report</button>
+        </div>
+      </div>
+      <div id="nav-sup-grp">
+        <button type="button" class="nav-grp-btn" id="nav-sup-btn" aria-expanded="false" onclick="window.toggleNavGroup('sup')"><i data-lucide="package"></i><span>IE Supply</span><i data-lucide="chevron-down" class="chev"></i></button>
+        <div class="nav-sub hidden" id="nav-sup-sub">
+          <button class="nav-btn" data-section="obs_sup" onclick="window.navigateTo('obs_sup')"><i data-lucide="timer"></i>Observasi CT Supply<span class="live-pill" id="nav-live-sup"><span class="dot"></span>Live</span></button>
+          <button class="nav-btn" data-section="rep_sup" onclick="window.navigateTo('rep_sup')"><i data-lucide="chart-no-axes-combined"></i>Cycle Time Report Supply</button>
+          <button class="nav-btn" data-section="pct_proc" onclick="window.navigateTo('pct_proc')"><i data-lucide="percent"></i>Persentase Proses</button>
+          <button class="nav-btn" data-section="pct_ct" onclick="window.navigateTo('pct_ct')"><i data-lucide="chart-pie"></i>Persentase Cycle Time</button>
+          <button class="nav-btn" data-section="mp_sup" onclick="window.navigateTo('mp_sup')"><i data-lucide="calculator"></i>MP Calculation</button>
+          <button class="nav-btn" data-section="bank_sup" onclick="window.navigateTo('bank_sup')"><i data-lucide="archive"></i>Bank Data Report Supply</button>
+        </div>
+      </div>
+      <button class="nav-btn" data-section="prod" onclick="window.navigateTo('prod')"><i data-lucide="bar-chart-3"></i>Productivity</button>
+      <button class="nav-btn" data-section="reward" onclick="window.navigateTo('reward')"><i data-lucide="award"></i>Reward System</button>
+      <button class="nav-btn" data-section="perf" onclick="window.navigateTo('perf')"><i data-lucide="trophy"></i>Performa Karyawan</button>
+      <button class="nav-btn" data-section="mutasi" onclick="window.navigateTo('mutasi')"><i data-lucide="arrow-left-right"></i>Mutasi Line</button>
+      <button class="nav-btn" data-section="users" onclick="window.navigateTo('users')"><i data-lucide="users"></i>Manajemen User</button>
+    </nav>
+    <div class="p-3">
+      <div class="rounded-xl p-3" style="background:#172A20;border:1px solid #1E362A">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm" style="background:#22A447;color:#fff" id="side-avatar">--</div>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-sm truncate" id="side-name">-</div>
+            <div class="flex items-center gap-2 mt-0.5"><span class="badge !text-[10px] !px-2 !py-0.5" id="side-role">-</span><span class="text-xs truncate" style="color:#7A9B87" id="side-sub">-</span></div>
+          </div>
+        </div>
+        <div class="flex justify-between mt-3 pt-3" style="border-top:1px solid #1E362A">
+          <button class="flex items-center gap-2 text-sm min-h-[36px] px-1 hover:text-white" style="color:#7A9B87" onclick="window.openSettings()"><i data-lucide="settings" class="i-sm"></i>Pengaturan</button>
+          <button class="flex items-center gap-2 text-sm min-h-[36px] px-1 hover:text-white" style="color:#7A9B87" onclick="window.handleLogout()"><i data-lucide="log-out" class="i-sm"></i>Keluar</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div id="sidebar-overlay" class="hidden" onclick="window.toggleNav(false)"></div>
+
+  <div id="main-wrap">
+    <header id="topbar" class="no-print">
+      <div class="flex items-center gap-3 px-4 sm:px-6 h-[68px]">
+        <button class="btn btn-ghost btn-icon nav-toggle" onclick="window.toggleNav(true)" aria-label="Buka menu"><i data-lucide="menu"></i></button>
+        <button class="btn btn-soft btn-sm hidden shrink-0" id="btn-back" onclick="window.navBack()" aria-label="Kembali" title="Kembali ke tampilan sebelumnya (Alt + panah kiri)"><i data-lucide="arrow-left" class="i-sm"></i><span class="hide-sm">Kembali</span></button>
+        <nav class="flex items-center gap-2 min-w-0 text-sm" aria-label="Breadcrumb">
+          <i data-lucide="factory" class="i-sm muted block hide-sm"></i>
+          <span class="muted inline hide-sm" id="crumb-plant">Smart IE</span><span class="muted inline hide-sm">/</span>
+          <span class="font-semibold text-[16px] truncate" id="crumb-section">Dashboard</span>
+        </nav>
+        <div class="ml-auto flex items-center gap-2">
+          <div class="lang-seg lang-seg-sm" role="group" aria-label="Language"><button type="button" data-lang="id" data-no-i18n>ID</button><button type="button" data-lang="en" data-no-i18n>EN</button><button type="button" data-lang="ko" data-no-i18n>KR</button></div>
+          <span class="pill hide-sm" id="sync-pill" title="Status sinkronisasi"><i data-lucide="cloud" class="i-sm" style="color:#006B28"></i><span id="sync-text">Tersinkron</span></span>
+          <div class="relative">
+            <button class="btn btn-ghost btn-icon relative" onclick="window.toggleNotif()" aria-label="Notifikasi bottleneck" id="btn-notif" style="display:none"><i data-lucide="bell"></i><span id="notif-dot" class="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#DC2626] border-2 border-white hidden"></span></button>
+            <div id="notif-pop" class="popover hidden"></div>
+          </div>
+          <button class="w-10 h-10 rounded-full flex items-center justify-center" style="background:#006B28;color:#fff" onclick="window.openSettings()" aria-label="Profil &amp; pengaturan"><i data-lucide="user"></i></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page" id="page">
+
+      <!-- ============================ DASHBOARD ============================ -->
+      <section id="sec-dashboard" class="section hidden" aria-labelledby="t-dash">
+        <div class="page-head">
+          <div><p class="eyebrow">Engineering Telemetry &middot; Real-time IE Overview</p><h1 class="h1" id="t-dash">Executive Dashboard</h1></div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-soft" onclick="window.refreshData()"><i data-lucide="refresh-cw" class="i-sm"></i><span id="dash-sync">Sinkronkan</span></button>
+          </div>
+        </div>
+        <div id="dash-rw" class="card p-4 hidden"></div>
+        <!-- Productivity PT KMJ (di atas); Pengambilan CT & Komposisi Karyawan dipindah ke bawah -->
+        <div id="dash-prod-wrap" class="mt-3 hidden">
+          <div class="card p-4 mb-3">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 class="h2 flex items-center gap-2"><i data-lucide="chart-column" class="muted"></i>Productivity PT KMJ</h2>
+                <p class="muted text-[13px] mt-0.5">Ringkasan Grand Total Amount, output, performa, dan karyawan.</p>
+              </div>
+              <div class="flex flex-wrap items-end gap-2">
+                <div class="field"><label for="dash-prod-year">Tahun</label><select id="dash-prod-year" class="input tnum" style="min-width:118px" onchange="window.prodSetYear(this.value)"></select></div>
+                <div class="field"><label for="dash-prod-month">Bulan</label><select id="dash-prod-month" class="input" style="min-width:155px" onchange="window.prodSetMonth(this.value)"></select></div>
+                <div class="field"><label>Tampilan</label>
+                  <div class="seg" style="margin:0">
+                    <button type="button" id="dash-prod-mode-day" class="on" onclick="window.prodSetMode('day')">Per Tanggal</button>
+                    <button type="button" id="dash-prod-mode-month" onclick="window.prodSetMode('month')">Per Bulan</button>
+                    <button type="button" id="dash-prod-mode-year" onclick="window.prodSetMode('year')">Per Tahun</button>
+                  </div>
+                </div>
+                <button class="btn btn-soft btn-icon" onclick="window.prodSync()" title="Muat ulang data" aria-label="Muat ulang"><i data-lucide="refresh-cw" class="i-sm"></i></button>
+                <button class="btn btn-soft" onclick="window.navigateTo('prod')"><i data-lucide="arrow-right" class="i-sm"></i>Buka Productivity</button>
+              </div>
+            </div>
+          </div>
+          <div id="dash-prod-charts" class="prod-charts-grid"></div>
+        </div>
+        <div id="dash-gender-solo" class="mt-3"></div>
+        <!-- Persentase Proses & Cycle Time Supply per departemen -->
+        <div id="dash-pct" class="dash-pct-grid hidden"></div>
+      </section>
+
+      <!-- ============================ MASTER =============================== -->
+      <section id="sec-master" class="section hidden" aria-labelledby="t-master">
+        <div class="text-sm muted mb-2 flex items-center gap-2"><span id="m-crumb-plant">Plant</span> / Master Data / <span class="font-semibold text-[#006B28]" id="m-crumb">Master Line</span></div>
+        <div class="page-head">
+          <div>
+            <div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-master">Master Line Produksi</h1><span class="badge b-green">IE Configuration</span><span class="badge b-gray role-nonadmin"><i data-lucide="eye" class="i-sm"></i>Hanya baca</span></div>
+            <p class="muted mt-1" id="m-sub">Kelola lini perakitan dan status operasional pabrik.</p>
+          </div>
+          <button class="btn btn-primary role-admin" id="m-add-btn" onclick="window.masterAdd()"><i data-lucide="circle-plus"></i><span id="m-add-text">Tambah Line Baru</span></button>
+        </div>
+        <div class="seg mb-5 scroll-thin" role="tablist" style="max-width:100%;overflow-x:auto;white-space:nowrap">
+          <button role="tab" id="tab-line" class="on" onclick="window.setMasterTab('line')"><span class="flex items-center gap-2"><i data-lucide="list" class="i-sm"></i>Master Line</span></button>
+          <button role="tab" id="tab-proc" onclick="window.setMasterTab('process')"><span class="flex items-center gap-2"><i data-lucide="network" class="i-sm"></i>Master Proses</span></button>
+          <button role="tab" id="tab-sup" onclick="window.setMasterTab('supply')"><span class="flex items-center gap-2"><i data-lucide="package" class="i-sm"></i>Master Proses Supply</span></button>
+          <button role="tab" id="tab-supdept" onclick="window.setMasterTab('supdept')"><span class="flex items-center gap-2"><i data-lucide="building-2" class="i-sm"></i>Master Departemen Supply</span></button>
+          <button role="tab" id="tab-mesin" onclick="window.setMasterTab('mesin')"><span class="flex items-center gap-2"><i data-lucide="cog" class="i-sm"></i>Master Tipe Mesin</span></button>
+          <button role="tab" id="tab-mgr" onclick="window.setMasterTab('manager')"><span class="flex items-center gap-2"><i data-lucide="user-cog" class="i-sm"></i>Master Manager</span></button>
+          <button role="tab" id="tab-kary" onclick="window.setMasterTab('kary')"><span class="flex items-center gap-2"><i data-lucide="contact" class="i-sm"></i>Master Data Karyawan</span></button>
+        </div>
+
+        <div id="m-line-pane">
+          <div class="card p-4 flex flex-wrap gap-3 items-center">
+            <div class="input-icon flex-1 min-w-[220px]"><i data-lucide="search"></i><input id="ml-search" class="input" placeholder="Cari nama line" oninput="window.debounced('ml',window.renderMasterLines)"></div>
+            <span class="text-[13px] muted" id="ml-info"></span>
+            <button class="btn btn-secondary role-admin" onclick="window.openLineGroupModal()"><i data-lucide="settings-2" class="i-sm"></i>Atur Grup Line</button>
+          </div>
+          <div class="card mt-4 p-3" id="ml-table"></div>
+        </div>
+
+        <div id="m-proc-pane" class="hidden">
+          <div class="card p-4 flex flex-wrap gap-3 items-center">
+            <label class="sr-only" for="mp-style">Style</label>
+            <div style="flex:7 1 0;min-width:260px"><select id="mp-style" class="input w-full" onchange="window.mpStyleChanged()"></select></div>
+            <label class="sr-only" for="mp-sub">Sub Komponen</label>
+            <select id="mp-sub" class="input !w-auto max-w-full hidden" onchange="window.renderMasterProcesses()"></select>
+            <div class="input-icon" style="flex:3 1 0;min-width:180px"><i data-lucide="search"></i><input id="mp-search" class="input" placeholder="Cari nama / kode proses" oninput="window.debounced('mp',window.renderMasterProcesses)"></div>
+            <select id="mp-status" class="input !w-auto hidden" onchange="window.renderMasterProcesses()" aria-label="Filter status proses"><option value="">Semua Status</option><option value="1">Aktif</option><option value="0">Nonaktif</option></select>
+            <div class="flex flex-wrap gap-2 role-edit"><button class="btn btn-primary" onclick="window.openImportProcess()"><i data-lucide="upload" class="i-sm"></i>Upload Master Proses</button></div>
+          </div>
+          <div class="card mt-4 p-5 hidden" id="mp-style-card"></div>
+          <div class="card mt-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 p-5 pb-3"><div class="min-w-0"><h2 class="h2" id="mp-title">Master Proses per Style</h2><p class="text-[13px] muted mt-0.5" id="mp-desc"></p></div><span class="text-[13px] muted" id="mp-info"></span></div>
+            <div class="tbl-wrap" id="mp-table"></div>
+          </div>
+          <div class="card mt-4 p-5 hidden" id="mp-strip-card">
+            <div class="flex flex-wrap justify-between gap-2"><h3 class="h3 flex items-center gap-2"><i data-lucide="layers" class="muted"></i>Ringkasan Sub Komponen</h3><span class="text-[13px] muted" id="mp-strip-takt"></span></div>
+            <div id="mp-strip" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-4"></div>
+          </div>
+        </div>
+        <div id="m-sup-pane" class="hidden">
+          <div class="card p-4 flex flex-wrap gap-3 items-center">
+            <label class="sr-only" for="ms-style">Style Supply</label>
+            <div style="flex:5 1 0;min-width:220px"><select id="ms-style" class="input w-full" onchange="window.supStyleChanged()"></select></div>
+            <label class="sr-only" for="ms-dept">Departemen</label>
+            <select id="ms-dept" class="input !w-auto max-w-full" onchange="window.renderMasterSupply()"></select>
+            <div class="input-icon" style="flex:4 1 0;min-width:180px"><i data-lucide="search"></i><input id="ms-search" class="input" placeholder="Cari style / proses supply / panel / mesin" oninput="window.debounced('ms',window.renderMasterSupply)"></div>
+            <div class="flex flex-wrap gap-2 role-edit">
+              <button class="btn btn-secondary" onclick="window.supOpenProcModal(null)"><i data-lucide="circle-plus" class="i-sm"></i>Tambah Proses</button>
+              <button class="btn btn-secondary hidden" id="ms-dc" style="border-color:#F2D7A6;color:#92400E" onclick="window.supDcOpen()"><i data-lucide="list-checks" class="i-sm"></i><span id="ms-dc-t"></span></button>
+              <button class="btn btn-secondary hidden" id="ms-mg" style="border-color:#F2D7A6;color:#92400E" onclick="window.supDupOpen()"><i data-lucide="merge" class="i-sm"></i><span id="ms-mg-t"></span></button>
+              <button class="btn btn-primary" onclick="window.supOpenImportModal()"><i data-lucide="upload" class="i-sm"></i>Upload Master Proses Supply</button>
+            </div>
+          </div>
+          <div class="card mt-4 p-5 hidden" id="ms-style-card"></div>
+          <div class="card mt-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 p-5 pb-3"><div class="min-w-0"><h2 class="h2" id="ms-title">Master Proses Supply per Style</h2><p class="text-[13px] muted mt-0.5" id="ms-desc">Proses Supply lengkap dengan Departemen dan Cycle Time Referensi pre-production.</p></div><span class="text-[13px] muted" id="ms-info"></span></div>
+            <div class="tbl-wrap" id="ms-table"></div>
+          </div>
+        </div>
+        <div id="m-supdept-pane" class="hidden">
+          <div class="card p-4 flex flex-wrap gap-3 items-center">
+            <div class="input-icon flex-1 min-w-[220px]"><i data-lucide="search"></i><input id="sd-search" class="input" placeholder="Cari nama departemen supply" oninput="window.debounced('sd',window.renderMasterSupDept)"></div>
+            <span class="text-[13px] muted" id="sd-info"></span>
+            <button class="btn btn-primary role-edit" onclick="window.supOpenDeptModal(null)"><i data-lucide="circle-plus" class="i-sm"></i>Tambah Departemen</button>
+          </div>
+          <div class="card mt-4" id="sd-table"></div>
+        </div>
+        <div id="m-kary-pane" class="hidden">
+          <div class="card p-4 flex flex-wrap gap-3 items-center">
+            <div class="input-icon flex-1 min-w-[220px]"><i data-lucide="search"></i><input id="ky-search" class="input" placeholder="Cari Card No / NIK / nama" oninput="window.debounced('ky',function(){window.karyUi.page=1;window.renderMasterKary();})"></div>
+            <select id="ky-status" class="input" style="width:auto" onchange="window.karyUi.page=1;window.renderMasterKary()"><option value="">Semua status</option><option value="1" selected>Aktif</option><option value="0">Tidak Aktif</option></select>
+            <span class="flex-1"></span>
+            <button class="btn btn-secondary" onclick="window.loadKaryawan(true).then(window.renderMasterKary)" title="Muat ulang dari server" aria-label="Muat ulang"><i data-lucide="refresh-cw" class="i-sm"></i></button>
+            <button class="btn btn-secondary" onclick="window.downloadKary()" title="Unduh data karyawan sesuai filter (Excel)"><i data-lucide="download" class="i-sm"></i>Download</button>
+            <button class="btn btn-secondary role-capture" onclick="window.openAddKary()"><i data-lucide="user-plus" class="i-sm"></i>Tambah Karyawan</button>
+            <button class="btn btn-primary role-admin" onclick="window.openImportKary()"><i data-lucide="upload" class="i-sm"></i>Upload Data Karyawan</button>
+          </div>
+          <div class="card mt-4 overflow-hidden"><div class="tbl-wrap" id="ky-table"></div><div class="px-4 py-3 border-t border-[#EEF3F0]" id="ky-pager"></div></div>
+        </div>
+        <div id="m-mgr-pane" class="hidden">
+          <div class="card p-4 flex flex-wrap gap-3 items-center">
+            <div class="input-icon flex-1 min-w-[200px]"><i data-lucide="search"></i><input id="mg-search" class="input" placeholder="Cari nama manager / produksi" oninput="window.debounced('mg',window.renderMasterManagers)"></div>
+            <span class="text-[13px] muted" id="mg-info"></span>
+          </div>
+          <div class="mg-wrap mt-4">
+            <div class="card p-3 min-w-0"><div id="mg-table"></div></div>
+            <div class="card p-4" id="mg-side"></div>
+          </div>
+        </div>
+        <div id="m-mesin-pane" class="hidden">
+          <div class="card p-4 flex flex-wrap gap-3 items-center">
+            <div class="input-icon flex-1 min-w-[200px]"><i data-lucide="search"></i><input id="mm-search" class="input" placeholder="Cari tipe mesin / kategori" oninput="window.debounced('mm',window.renderMasterMesin)"></div>
+            <span class="text-[13px] muted" id="mm-info"></span>
+            <div class="flex flex-wrap gap-2 role-edit"><button class="btn btn-primary" onclick="window.openImportMesin()"><i data-lucide="upload" class="i-sm"></i>Upload Master Tipe Mesin</button></div>
+          </div>
+          <div class="mm-wrap mt-4">
+            <div class="card p-3 min-w-0"><div id="mm-table"></div></div>
+            <div id="mm-orphan" class="card hidden" style="border:1px solid #FCD34D"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ STOPWATCH ============================ -->
+      <section id="sec-stopwatch" class="section hidden" aria-labelledby="t-sw">
+        <div class="page-head">
+          <div><p class="eyebrow flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#22A447]"></span>Modul Pengukuran Waktu Baku <span class="text-[#22A447]">&middot; Time Study Live</span></p><h1 class="h1" id="t-sw">Pengambilan Data Siklus (Observasi CT)</h1></div>
+          <div class="flex flex-wrap gap-2">
+                        <span class="pill !bg-white border border-[#E2EBE5]" style="display:none"><i data-lucide="cloud" class="i-sm muted"></i>Draft: <b class="text-[#006B28]" id="sw-draft-state">Tersimpan lokal</b></span>
+          </div>
+        </div>
+        <div class="sw-grid grid gap-5 items-start">
+          <div class="space-y-5 min-w-0">
+            <div class="card p-5">
+              <div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#DCEFE2]"><i data-lucide="crosshair" class="i-sm text-[#006B28]"></i></div><h2 class="h2 flex-1">Target Pengamatan</h2><span id="sw-lock-badge" class="badge b-gray">Form Bebas</span></div>
+              <div class="grid grid-cols-2 gap-3 mt-4">
+                <div class="field"><label for="sw-date">Tanggal Observasi</label><input id="sw-date" type="date" class="input tnum" onchange="window.swDateInput()"></div>
+                <div class="field"><label for="sw-observer">Observer (IE)</label><input id="sw-observer" class="input" readonly></div>
+              </div>
+              <div class="sw-row2 mt-3">
+              <div class="field"><label for="sw-line" class="req">Line Produksi</label><select id="sw-line" class="input" onchange="window.swSelectLine()"></select></div>
+              <div class="field"><label for="sw-style" class="req">Style</label><div class="input-icon"><i data-lucide="shirt"></i><input id="sw-style" class="input font-mono uppercase" list="sw-style-list" autocomplete="off" maxlength="40" placeholder="Pilih / ketik style, cth: EI0032" oninput="window.swStyleInput()"></div><datalist id="sw-style-list"></datalist><p id="sw-style-hint" class="text-xs muted2 mt-1"></p></div>
+              </div>
+              <div class="field mt-3"><label for="sw-style-desc">Style Description <span class="muted2 font-normal">(otomatis)</span></label><input id="sw-style-desc" class="input" autocomplete="off" maxlength="120" placeholder="Terisi otomatis dari master style" oninput="window.swStyleDescInput()"></div>
+              <div class="field mt-3"><label for="sw-proc" class="req">Nama Proses</label><div class="relative" id="sw-proc-box" style="position:relative;z-index:35"><div class="input-icon"><i data-lucide="search"></i><input id="sw-proc" class="input" role="combobox" aria-expanded="false" aria-controls="sw-proc-menu" aria-autocomplete="list" autocomplete="off" maxlength="160" placeholder="Ketik kata kunci proses, cth: binding" oninput="window.swProcSearch()" onfocus="window.swProcOpen()" onkeydown="window.swProcKey(event)"></div><div id="sw-proc-menu" role="listbox" class="hidden scroll-thin" style="position:absolute;z-index:60;top:100%;left:0;right:0;margin-top:4px;background:#fff;border:1px solid #C8D9CE;border-radius:12px;box-shadow:0 16px 40px rgba(15,31,23,.18);max-height:340px;overflow-y:auto"></div></div><div id="sw-proc-info" class="mt-1.5 text-xs muted2"></div><div id="sw-sub-chg" class="hidden mt-2"></div><div id="sw-proc-manual-wrap" class="hidden mt-2 p-3 rounded-xl bg-[#FEF9E7] border border-[#FDE68A]"><div class="text-[12.5px] text-[#92400E] font-semibold flex items-center gap-1.5"><i data-lucide="pencil-line" class="i-sm"></i>Proses manual (tidak ada di master style)</div><div class="field mt-2"><label for="sw-proc-sub" class="req">Sub Komponen</label><select id="sw-proc-sub" class="input" onchange="window.swProcSubInput()"></select><div id="sw-proc-sub-new-wrap" class="hidden mt-2"><input id="sw-proc-sub-new" class="input uppercase" autocomplete="off" maxlength="60" placeholder="Nama sub komponen baru, cth: BACK PANEL" oninput="window.swProcSubNewInput()"></div><p id="sw-proc-sub-hint" class="text-xs text-[#92400E] mt-1.5">&nbsp;</p></div><p class="text-xs text-[#92400E] mt-1.5">Saat disimpan, proses ini otomatis ditambahkan ke Master Proses style tersebut, di dalam kelompok sub komponen yang dipilih.</p></div></div>
+              <div class="grid grid-cols-2 gap-3 mt-3"><div class="field"><label for="sw-pos">Posisi</label><div class="input-icon"><i data-lucide="map-pin"></i><input id="sw-pos" class="input font-mono uppercase cursor-pointer" readonly autocomplete="off" maxlength="3" placeholder="Pilih dari layout" onclick="window.swPosPicker()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.swPosPicker();}" aria-haspopup="dialog"></div><datalist id="sw-pos-list"></datalist><p id="sw-pos-hint" class="text-xs muted2 mt-1"></p></div><div class="field"><label for="sw-mesin">Tipe Mesin</label><div class="input-icon"><i data-lucide="cog"></i><input id="sw-mesin" class="input font-mono uppercase" list="sw-mesin-list" autocomplete="off" maxlength="60" placeholder="Cari tipe mesin" oninput="window.swMesinInput()"></div><datalist id="sw-mesin-list"></datalist><p id="sw-mesin-hint" class="text-xs muted2 mt-1"></p></div></div>
+              <div class="field mt-3"><label for="sw-card">Card No</label><div class="input-icon sw-card-wrap"><i data-lucide="credit-card"></i><input id="sw-card" class="input font-mono tnum" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="Scan / ketik 8 digit Card No" oninput="window.swCardInput(false)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.swCardInput(true);}"><button type="button" id="sw-card-clear" class="btn btn-ghost btn-icon btn-sm clr hidden" onclick="window.swCardClear()" aria-label="Kosongkan Card No" title="Kosongkan Card No (input manual)"><i data-lucide="x" class="i-sm"></i></button></div><p id="sw-card-hint" class="text-xs muted2 mt-1"></p></div>
+              <div class="sw-opr-row mt-3">
+                <div class="field"><label for="sw-nik" class="req">NIK</label><input id="sw-nik" class="input font-mono tnum" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="NIK / Employee No" oninput="window.swNikInput()" onblur="window.swOpHint()" onkeydown="if(event.key==='Enter'){event.preventDefault();window.swNikInput();window.swOpHint();}"></div>
+                <div class="field"><label for="sw-operator" class="req">Nama Operator</label><div id="sw-op-box" style="position:relative;z-index:34"><div class="input-icon"><i data-lucide="user-round"></i><input id="sw-operator" class="input" role="combobox" aria-expanded="false" aria-controls="sw-op-menu" aria-autocomplete="list" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" maxlength="80" placeholder="Nama operator yang diamati" oninput="window.swOperatorInput()" onfocus="window.swOpOpen()" onblur="setTimeout(window.swOpBlur,120)" onkeydown="window.swOpKey(event)"></div><div id="sw-op-menu" role="listbox" class="hidden scroll-thin" style="position:absolute;z-index:60;top:100%;left:0;right:0;margin-top:4px;background:#fff;border:1px solid #C8D9CE;border-radius:12px;box-shadow:0 16px 40px rgba(15,31,23,.18);max-height:300px;overflow-y:auto"></div></div></div>
+              </div>
+              <p id="sw-op-hint" class="text-xs mt-1 font-semibold hidden" style="color:#B91C1C"></p>
+              <div id="sw-op2-box" class="hidden mt-4 p-3 rounded-xl" style="background:#F2F7F4;border:1px solid #D6E6DB">
+                <div class="text-[13px] font-semibold flex items-center gap-1.5"><i data-lucide="users" class="i-sm"></i><span>Operator ke-2 (CT grup)</span></div>
+                <p class="text-xs muted mt-1 mb-2">Dikerjakan 2 operator bersamaan di 1 mesin: CT yang direkam hanya 1 (CT grup). Kosongkan bila hanya 1 operator.</p>
+                              <div class="field"><label for="sw-card2">Card No 2</label><div class="input-icon sw-card-wrap"><i data-lucide="credit-card"></i><input id="sw-card2" class="input font-mono tnum" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="Scan / ketik 8 digit Card No 2" oninput="window.swCard2Input(false)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.swCard2Input(true);}"><button type="button" id="sw-card2-clear" class="btn btn-ghost btn-icon btn-sm clr hidden" onclick="window.swCard2Clear()" aria-label="Kosongkan Card No 2" title="Kosongkan Card No 2 (input manual)"><i data-lucide="x" class="i-sm"></i></button></div><p id="sw-card2-hint" class="text-xs muted2 mt-1"></p></div>
+                <div class="sw-opr-row mt-3">
+                  <div class="field"><label for="sw-nik2">NIK 2</label><input id="sw-nik2" class="input font-mono tnum" inputmode="numeric" autocomplete="off" maxlength="30" placeholder="NIK / Employee No 2" oninput="window.swNik2Input()" onblur="window.swOp2Fix()"></div>
+                  <div class="field"><label for="sw-operator2">Nama Operator 2</label><div class="input-icon"><i data-lucide="user-round"></i><input id="sw-operator2" class="input" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" maxlength="100" placeholder="Nama operator ke-2" oninput="window.swOp2Input()" onblur="window.swOp2Fix()"></div></div>
+                </div>
+                <p id="sw-op2-hint" class="text-xs mt-1 font-semibold hidden" style="color:#B91C1C"></p>
+              </div>
+            </div>
+            <div id="sw-card" class="card-dark sw-card p-5 sm:p-7" style="background:radial-gradient(120% 80% at 50% 0%,#173A26 0%,#0F1F17 60%)">
+              <div class="flex flex-wrap gap-2 justify-between">
+                <span class="pill !bg-[#172A20] !text-[#EAFBF1]"><span class="w-2 h-2 rounded-full bg-[#4ADE80]" id="sw-run-dot"></span><span id="sw-status-text">Siap</span></span>
+                <span class="pill !bg-[#172A20] !text-[#EAFBF1] font-mono"><i data-lucide="hash" class="i-sm" style="color:#7A9B87"></i><span id="sw-sesi">-</span></span>
+              </div>
+              <div class="sw-center text-center my-8">
+                <div class="sw-display" id="sw-display" aria-live="off">00:00</div>
+                <div class="sw-labels flex justify-center gap-10 mt-3 text-[12px] font-semibold tracking-[.12em]" style="color:#7A9B87"><span>MENIT</span><span>DETIK</span></div>
+                <div class="sw-totalline text-[13px] mt-3" style="color:#9DB8A8">Total sesi berjalan: <span class="tnum font-semibold text-white" id="sw-total">00:00</span></div>
+              </div>
+              <div class="sw-btns grid grid-cols-2 gap-3">
+                <button class="btn btn-primary sw-btn" id="sw-start" onclick="window.swMain()" style="background:#0B7A33"><i data-lucide="play"></i><span id="sw-start-text">Start</span></button>
+                <button class="btn btn-lap sw-btn" id="sw-lap" onclick="window.swLap()"><i data-lucide="flag"></i>Lap / Rekam</button>
+                <button class="btn btn-danger sw-btn" id="sw-stop" onclick="window.swStop()"><i data-lucide="square"></i>Stop</button>
+                <button class="btn btn-dark sw-btn" id="sw-reset" onclick="window.swReset()"><i data-lucide="rotate-ccw"></i>Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-5 min-w-0">
+            <div id="sw-history"></div>
+            <div class="card p-5">
+              <div class="flex flex-wrap items-start gap-3">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#EEF3F0]"><i data-lucide="history" class="i-sm"></i></div>
+                <div class="flex-1 min-w-[180px]"><h2 class="h2">Siklus Tercatat (Sesi Aktif)</h2><p class="text-[13px] muted" id="sw-sub">Pilih line &amp; proses untuk memulai.</p></div>
+                
+              </div>
+              <div class="mt-4 rounded-xl p-4 flex flex-wrap gap-x-6 gap-y-2 items-center bg-[#DCEFE2] border border-[#C8DFCF] tnum" id="sw-stats"></div>
+              <div class="mt-3 flex flex-wrap items-center gap-2" id="sw-mct-row"><label for="sw-mct" class="text-[13px] font-semibold" style="color:#14532D">Input CT manual</label><div class="input-icon" style="max-width:170px"><i data-lucide="keyboard"></i><input id="sw-mct" class="input tnum" type="number" inputmode="numeric" min="1" max="3600" step="1" placeholder="detik" onkeydown="if(event.key==='Enter'){event.preventDefault();window.swAddManualCT();}"></div><button type="button" class="btn btn-soft" id="sw-mct-btn" onclick="window.swAddManualCT()"><i data-lucide="plus" class="i-sm"></i>Tambah Siklus</button></div>
+              <div class="tbl-wrap mt-3 max-h-[420px] overflow-y-auto scroll-thin" id="sw-table"></div>
+              <div id="sw-adequacy" class="mt-4"></div>
+              <div class="flex flex-wrap gap-3 justify-between mt-5">
+                <button class="btn btn-soft btn-xl !text-base" onclick="window.swReset()"><i data-lucide="x"></i>Batal &amp; Reset</button>
+                <button class="btn btn-primary btn-xl !text-base flex-1 sm:flex-none" id="sw-save" onclick="window.swSave()"><i data-lucide="save"></i><span id="sw-save-text">Simpan ke Raw Data</span></button>
+              </div>
+              <div id="sw-final" class="mt-4"></div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="card p-5">
+                <div class="flex justify-between gap-3"><h3 class="text-[13px] font-semibold muted">Potensi Tempel</h3><span class="text-[13px] font-semibold text-[#006B28]" id="sw-balance"></span></div>
+                <div id="sw-bars" class="min-h-[150px] mt-3 flex flex-col"></div>
+              </div>
+              <div class="card p-5">
+                <div class="flex items-center gap-2"><i data-lucide="notebook-pen" class="i-sm muted"></i><h3 class="h3">Catatan Observer</h3></div>
+                <label for="sw-note" class="sr-only">Catatan observer</label>
+                <textarea id="sw-note" class="input mt-3" placeholder="cth: Siklus 4 benang tersangkut di bobbin case (delay)." oninput="window.swPersist()"></textarea>
+              </div>
+            </div>
+            <div id="sw-monitor"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ LAYOUT =============================== -->
+      <section id="sec-layout" class="section hidden" aria-labelledby="t-layout">
+        <h1 class="sr-only" id="t-layout">Layout Alur Proses</h1>
+        <div id="ly-view-report">
+          <div class="card p-4 flex flex-wrap items-end gap-3 no-print">
+            <div class="field min-w-[180px]"><label for="lyr-line">Lini Produksi</label><select id="lyr-line" class="input" onchange="window.lyrChanged('line')"></select></div>
+            <div class="field min-w-[220px] flex-1"><label for="lyr-style">Style</label><select id="lyr-style" class="input" onchange="window.lyrChanged('style')"></select></div>
+            <button class="btn btn-primary" data-lygate onclick="window.printLayoutReport()"><i data-lucide="printer" class="i-sm"></i>Cetak Layout</button>
+            <button class="btn btn-secondary" data-lygate onclick="window.openXlsxCombo('layout')"><i data-lucide="file-spreadsheet" class="i-sm"></i>Excel CT + Layout</button>
+          </div>
+          <div id="lyr-warn" class="rp-param-warn hidden" style="margin:12px 0"></div>
+          <div class="card mt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 p-5 pb-3"><h2 class="h2 flex items-center gap-2"><span class="w-1.5 h-5 rounded bg-[#22A447]"></span>Layout Posisi Stasiun</h2><span class="text-[13px] muted" id="lyr-info"></span></div>
+            <div class="px-3 sm:px-5 pb-5 scroll-thin" style="overflow-x:auto;max-width:100%"><div id="lyr-sheet"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ REPORT =============================== -->
+      <section id="sec-report" class="section hidden" aria-labelledby="t-report">
+        <div class="page-head">
+          <div><span class="badge b-green">AUDIT RESMI IE</span><h1 class="h1 mt-2" id="t-report">Laporan Analisis Cycle Time</h1><p class="muted mt-1">Analisis efisiensi stasiun kerja, kebutuhan operator, dan identifikasi bottleneck lini.</p></div>
+          <div class="flex gap-2"><button class="btn btn-primary btn-xl !text-base" data-rpgate onclick="window.openPrintPreview()"><i data-lucide="printer"></i>Cetak Laporan</button>
+            <button class="btn btn-secondary btn-xl !text-base" id="rp-pdf-btn" data-rpgate onclick="window.saveReportPdf()"><i data-lucide="file-down"></i>Save PDF</button>
+            <button class="btn btn-secondary btn-xl !text-base" data-rpgate onclick="window.openXlsxCombo('report')"><i data-lucide="sheet"></i>Excel CT + Layout</button>
+            </div>
+        </div>
+        <div class="card p-5">
+          <div class="flex flex-wrap justify-end items-center gap-3">
+            <span class="text-[13px] muted flex items-center gap-2"><i data-lucide="refresh-cw" class="i-sm"></i>Sinkronisasi terakhir: <span id="rp-sync">-</span></span>
+          </div>
+          <div class="rp-filter-row gap-3 mt-4 items-end">
+            <div class="field"><label for="rp-line">Lini Produksi</label><select id="rp-line" class="input" onchange="window.reportLineChanged()"></select></div>
+            <div class="field"><label for="rp-style">Style</label><select id="rp-style" class="input" onchange="window.reportStyleChanged()"></select></div>
+            <div class="flex gap-2"><button class="btn btn-primary btn-icon !min-h-[42px]" onclick="window.renderReport()" aria-label="Terapkan filter"><i data-lucide="filter"></i></button><button class="btn btn-soft btn-icon !min-h-[42px]" onclick="window.reportPeriod('all')" aria-label="Reset filter"><i data-lucide="rotate-ccw"></i></button><button class="btn btn-secondary !min-h-[42px] role-capture" onclick="window.openCtCopy()" title="Salin data Cycle Time dari style yang pernah diambil di line ini ke style baru"><i data-lucide="copy" class="i-sm"></i>Salin CT ke Style Baru</button></div>
+          </div>
+        </div>
+        <div class="card p-5 mt-4">
+          <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="h3 flex items-center gap-2"><i data-lucide="sliders-horizontal" class="i-sm"></i>Parameter Laporan</h2></div>
+          <div class="rp-param-grid mt-3">
+            <div class="field"><label for="rp-amount">Target Amount ($) <span class="muted2 font-normal">- global</span></label><div class="rp-amt"><input id="rp-amount" class="input tnum" readonly tabindex="-1" style="background:#F2F7F4"><button type="button" class="btn btn-secondary btn-icon role-admin" id="rp-amount-btn" onclick="window.openTargetAmountModal()" title="Ubah Target Amount global" aria-label="Ubah Target Amount global"><i data-lucide="square-pen" class="i-sm"></i></button></div></div>
+            <div class="field"><label for="rp-allow">Allowance <span class="muted2 font-normal">- global</span></label><div class="rp-amt"><input id="rp-allow" class="input tnum" readonly tabindex="-1" style="background:#F2F7F4"><button type="button" class="btn btn-secondary btn-icon hidden" id="rp-allow-btn" onclick="window.openAllowanceModal()" title="Ubah Allowance global (Super Admin)" aria-label="Ubah Allowance global"><i data-lucide="square-pen" class="i-sm"></i></button></div></div>
+            <div class="field"><label for="rp-fob">FOB ($) <span id="rp-fob-ref" class="font-normal" style="color:#B45309"></span></label><input id="rp-fob" type="number" min="0" step="0.01" class="input tnum" placeholder="cth: 9.78" oninput="window.rpParamInput()"></div>
+            <div class="field"><label for="rp-aktual">Aktual / Jam (pcs)</label><input id="rp-aktual" type="number" min="0" step="1" class="input tnum" placeholder="cth: 21" oninput="window.rpParamInput()"></div>
+            <div class="field"><label for="rp-target">Target / Jam (pcs) <span class="muted2 font-normal">- otomatis</span></label><input id="rp-target" class="input tnum" readonly tabindex="-1" style="background:#F2F7F4" placeholder="Isi FOB"></div>
+            <div class="field" style="display:none"><label for="rp-tgl-layout">Tgl Layout</label><input id="rp-tgl-layout" type="date" class="input tnum" oninput="window.rpParamInput()"></div>
+            <div class="flex flex-wrap gap-2"><button class="btn btn-primary" id="rp-param-save" onclick="window.rpSaveMeta()"><i data-lucide="save" class="i-sm"></i>Simpan Parameter</button></div>
+          </div>
+          <div id="rp-fob-sug" class="fob-sug-wrap"></div>
+          <div id="rp-param-warn" class="rp-param-warn hidden"></div>
+        </div>
+        <div id="rp-final" class="mt-4"></div>
+        <div class="card mt-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-5 pb-3"><h2 class="h2 flex items-center gap-2"><span class="w-1.5 h-5 rounded bg-[#22A447]"></span>Cycle Time Report</h2>
+            <div class="flex flex-wrap gap-2"><button class="btn btn-soft btn-sm hidden" id="rp-edit-cancel" onclick="window.rpCancelEdit()">Batal</button><button class="btn btn-secondary btn-sm" id="rp-edit-btn" onclick="window.rpToggleEdit()"></button><button class="btn btn-secondary btn-sm" data-rpgate onclick="window.openXlsxCombo('report')"><i data-lucide="sheet" class="i-sm"></i>Excel CT + Layout</button></div></div>
+          <div class="px-3 sm:px-5 pb-5 scroll-thin" style="overflow-x:auto;max-width:100%"><div id="rp-sheet" class="ctr-sheet"></div></div>
+        </div>
+      </section>
+
+      <!-- ============================ BANK DATA ============================ -->
+      <section id="sec-bank" class="section hidden" aria-labelledby="t-bank">
+        <div class="text-sm muted mb-2"><span class="bk-plant">Plant</span> / Bank Data / <b class="text-[#0D1912]">Raw Data Pengamatan</b></div>
+        <div class="page-head">
+          <div><h1 class="h1" id="t-bank">Bank Data Pengamatan IE</h1>
+            <p class="text-[13px] font-semibold text-[#006B28] mt-1 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#22A447]"></span>Total <span id="bk-total-raw" class="tnum">0</span> Raw Data Terarsip</p>
+            <p class="text-[13px] muted flex items-center gap-2"><i data-lucide="refresh-ccw" class="i-sm"></i>Database historis Google Sheets &amp; validasi otomatis (sinkronisasi terakhir: <span id="bk-sync">-</span>)</p></div>
+          <div class="flex flex-wrap gap-2">
+            
+            <button class="btn btn-secondary" id="bk-adv-btn" onclick="document.getElementById('bk-adv').classList.toggle('hidden')"><i data-lucide="sliders-horizontal" class="i-sm"></i>Filter Lanjutan</button>
+            <button class="btn btn-primary" onclick="window.refreshData()"><i data-lucide="refresh-cw" class="i-sm"></i>Refresh Data</button>
+          </div>
+        </div>
+        <div class="seg mb-4 flex-wrap" role="tablist" aria-label="Tampilan Bank Data">
+          <button id="bk-tab-list" class="on" role="tab" aria-selected="true" onclick="window.bankTab('list')"><i data-lucide="table-2" class="i-sm inline-block align-[-3px] mr-1"></i>Pengamatan per Style &amp; Line</button>
+          <button id="bk-tab-sub" role="tab" aria-selected="false" onclick="window.bankTab('sub')"><i data-lucide="layers" class="i-sm inline-block align-[-3px] mr-1"></i>Average CT per Sub Komponen</button>
+        </div>
+        <div id="bk-sub-wrap" class="hidden">
+          <div class="card p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div><h2 class="h2 flex items-center gap-2"><i data-lucide="layers" class="text-[#006B28]"></i>Average CT per Sub Komponen</h2>
+                <p class="text-[13px] muted mt-1">CT Sub Komponen per style = jumlah <b>Average CT per proses</b> dalam sub komponen tsb. Average CT per proses: 1 operator = CT apa adanya; 2 operator atau lebih = Total CT semua operator &divide; jumlah operator. Avg CT / Style = rata-rata CT Sub Komponen dari semua style yang pernah diambil.</p></div>
+              <button class="btn btn-primary" onclick="window.subCtExportXlsx()"><i data-lucide="sheet" class="i-sm"></i>Download Excel</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-3 mt-4">
+              <div class="field"><label for="sc-q">Cari</label><div class="input-icon"><i data-lucide="search"></i><input id="sc-q" class="input" placeholder="Sub komponen atau style" oninput="window.debounced('sc',window.renderBankSub)"></div></div>
+              <div class="field"><label for="sc-buyer">Buyer</label><select id="sc-buyer" class="input" onchange="window.renderBankSub()"></select></div>
+              <div class="field"><label for="sc-sort">Urutkan</label><select id="sc-sort" class="input" onchange="window.renderBankSub()"><option value="flow">Urutan alur proses</option><option value="ct-desc">Avg CT tertinggi</option><option value="ct-asc">Avg CT terendah</option><option value="n-desc">Jumlah style terbanyak</option><option value="name">Nama sub komponen</option></select></div>
+            </div>
+            <div id="sc-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4"></div>
+          </div>
+          <div class="card mt-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 p-5 pb-3">
+              <h2 class="h2 flex items-center gap-2"><i data-lucide="table-2" class="text-[#006B28]"></i>Ringkasan per Sub Komponen <span class="badge b-gray" id="sc-count">0</span></h2>
+              <span class="text-[12.5px] muted">Klik baris untuk melihat rincian per style &amp; Average CT tiap proses. Proses &gt;1 operator: Total CT &divide; jumlah operator.</span>
+            </div>
+            <div class="tbl-wrap" id="sc-table"></div>
+          </div>
+        </div>
+        <div id="bk-list-wrap">
+        <div id="bk-kpis" class="hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+        <div class="card p-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[2fr_1fr] gap-3">
+            <div class="field"><label for="bk-q">Cari Data</label><div class="input-icon"><i data-lucide="search"></i><input id="bk-q" class="input" placeholder="Nama proses, line, operator, observer, sesi" oninput="window.debounced('bk',window.bankApply)"></div></div>
+            <div class="field hidden"><label for="bk-from">Tanggal Mulai</label><input id="bk-from" type="date" class="input tnum" onchange="window.bankApply()"></div>
+            <div class="field hidden"><label for="bk-to">Tanggal Akhir</label><input id="bk-to" type="date" class="input tnum" onchange="window.bankApply()"></div>
+            <div class="field"><label for="bk-line">Lini Produksi</label><select id="bk-line" class="input" onchange="window.bankApply()"></select></div>
+            <div class="field hidden"><label for="bk-style">Style</label><select id="bk-style" class="input" onchange="window.bankApply()"></select></div>
+            <div class="field hidden"><label for="bk-shift">Shift</label><select id="bk-shift" class="input" onchange="window.bankApply()"><option value="">Semua Shift</option><option value="1">Shift 1</option><option value="2">Shift 2</option><option value="3">Shift 3</option></select></div>
+          </div>
+          <div id="bk-adv" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+            <div class="field hidden"><label for="bk-status">Status Validasi</label><select id="bk-status" class="input" onchange="window.bankApply()"><option value="">Semua Status</option><option>Tervalidasi</option><option>Terkunci</option><option value="over">Over Takt</option></select></div>
+            <div class="field"><label for="bk-sort">Urutkan</label><select id="bk-sort" class="input" onchange="window.bankApply()"><option value="new">Sesi Terbaru</option><option value="old">Sesi Terlama</option><option value="ct-desc">CT Tertinggi</option><option value="ct-asc">CT Terendah</option></select></div>
+            <div class="field"><label for="bk-observer">Observer</label><select id="bk-observer" class="input" onchange="window.bankApply()"></select></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 mt-4">
+            <span class="label-caps mr-1">Filter Aktif:</span><span id="bk-chips" class="flex flex-wrap gap-2"></span>
+            <button class="text-sm font-semibold text-[#006B28] hover:underline min-h-[32px] px-1" onclick="window.bankReset()">Reset Semua</button>
+          </div>
+          <div id="bk-date-err" class="field-error hidden"><i data-lucide="circle-x" class="i-sm"></i>Tanggal akhir tidak boleh lebih awal dari tanggal mulai.</div>
+        </div>
+        <div id="bk-unf-bar" class="hidden mt-4 flex flex-wrap items-center gap-3">
+          <button id="bk-unf-btn" type="button" class="btn btn-secondary" aria-pressed="false" onclick="window.bankToggleUnfinished()"><i data-lucide="hourglass" class="i-sm"></i><span id="bk-unf-label">Lihat yang Belum Selesai Observasi</span><span class="badge b-gray" id="bk-unf-n">0</span></button>
+          <span class="text-[12.5px] muted">Style &amp; line yang Status CT-nya belum final.</span>
+        </div>
+        <div class="card mt-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 p-5 pb-3">
+            <h2 class="h2 flex items-center gap-2"><i data-lucide="table-2" class="text-[#006B28]"></i><span id="bk-title">Daftar Pengamatan per Style &amp; Line</span> <span class="badge b-gray" id="bk-count">0 entri</span></h2>
+            <div class="seg hidden"><button id="bk-v-style" class="on" onclick="window.bankView('style')">Per Style &amp; Line</button><button id="bk-v-group" onclick="window.bankView('group')">Per Sesi</button><button id="bk-v-flat" onclick="window.bankView('flat')">Per Siklus</button></div>
+          </div>
+          <div class="tbl-wrap" id="bk-table"></div>
+          <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-[#EEF3F0]" id="bk-pager"></div>
+        </div>
+        </div>
+      </section>
+
+      <!-- ============================ IE SUPPLY: OBSERVASI CT SUPPLY ======= -->
+      <section id="sec-obs_sup" class="section hidden" aria-labelledby="t-obssup">
+        <div class="page-head">
+          <div><p class="eyebrow flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#22A447]"></span>IE Supply <span class="text-[#22A447]">&middot; Pengukuran Waktu Supply / Pre-Production</span></p><h1 class="h1" id="t-obssup">Observasi CT Supply</h1></div>
+          <div class="flex flex-wrap gap-2"><span id="sup-edit-badge" class="badge b-amber hidden">Mode Revisi</span></div>
+        </div>
+        <div class="sup-grid">
+          <div class="space-y-5 min-w-0">
+            <div class="card p-5">
+              <div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#DCEFE2]"><i data-lucide="package" class="i-sm text-[#006B28]"></i></div><h2 class="h2 flex-1">Target Pengamatan Supply</h2><span class="badge b-green" id="so-ref-badge">Master Proses Supply</span></div>
+              <div class="grid grid-cols-2 gap-3 mt-4">
+                <div class="field"><label for="so-date">Tanggal Observasi</label><input id="so-date" type="date" class="input tnum" onchange="window.supObsSaveDraft()"></div>
+                <div class="field"><label for="so-observer">Observer (IE)</label><input id="so-observer" class="input" readonly></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div class="field"><label for="so-style" class="req">Style</label><div class="input-icon"><i data-lucide="shirt"></i><input id="so-style" class="input font-mono uppercase" list="so-style-list" autocomplete="off" maxlength="60" placeholder="Pilih / ketik style, cth: LUCS7ST814" oninput="window.supObsStyleInput()" onchange="window.supObsStyleInput()"></div><datalist id="so-style-list"></datalist><p id="so-style-hint" class="text-xs muted2 mt-1"></p></div>
+                <div class="field"><label for="so-dept">Departemen</label><select id="so-dept" class="input" onchange="window.supObsDeptChange()"></select></div>
+              </div>
+              <div id="so-style-preview" class="hidden mt-3 p-3 rounded-xl bg-[#F4F8F5] border border-[#DCE8E0] flex items-center gap-3"></div>
+              <div class="field mt-3"><label for="so-proc" class="req">Nama Proses Supply</label>
+                <div class="relative" id="so-proc-box" style="position:relative;z-index:35">
+                  <div class="input-icon"><i data-lucide="search"></i><input id="so-proc" class="input" role="combobox" aria-expanded="false" aria-controls="so-proc-menu" autocomplete="off" maxlength="160" placeholder="Pilih departemen, lalu pilih / ketik nama proses..." oninput="window.supObsProcSearch()" onfocus="window.supObsProcOpen()" onkeydown="window.supObsProcKey(event)"></div>
+                  <div id="so-proc-menu" role="listbox" class="hidden scroll-thin" style="position:absolute;z-index:60;top:100%;left:0;right:0;margin-top:4px;background:#fff;border:1px solid #C8D9CE;border-radius:12px;box-shadow:0 16px 40px rgba(15,31,23,.18);max-height:320px;overflow-y:auto"></div>
+                </div>
+                <div id="so-proc-info" class="mt-1.5 text-xs muted2"></div>
+                <div id="so-new-box" class="hidden mt-2 p-3 rounded-xl border border-[#F2D7A6] bg-[#FFF8EB]">
+                  <div class="text-[12px] text-[#7C4A03] mb-2 flex items-center gap-1.5"><i data-lucide="file-plus-2" class="i-sm"></i><span>Proses baru (belum ada di Master Proses Supply). Saat disimpan, proses ini otomatis ditambahkan ke master.</span></div>
+                  <div class="field"><label for="so-newsub" class="req">Sub Komponen</label><select id="so-newsub" class="input" onchange="window.supObsNewSub()"></select></div>
+                </div>
+              </div>
+              <div class="field mt-3"><label for="so-mesin">Tipe Mesin</label><div class="input-icon"><i data-lucide="cog"></i><input id="so-mesin" class="input font-mono uppercase" list="sw-mesin-list" autocomplete="off" maxlength="60" placeholder="Tipe mesin (otomatis dari master)" oninput="window.supObsSaveDraft()"></div></div>
+            </div>
+            <div class="card-dark sw-card p-5 sm:p-7" style="background:radial-gradient(120% 80% at 50% 0%,#173A26 0%,#0F1F17 60%)">
+              <div class="flex flex-wrap gap-2 justify-between">
+                <span class="pill !bg-[#172A20] !text-[#EAFBF1]"><span class="w-2 h-2 rounded-full bg-[#4ADE80]" id="so-run-dot"></span><span id="so-status-text">Siap</span></span>
+                <span class="pill !bg-[#172A20] !text-[#EAFBF1] font-mono"><i data-lucide="hash" class="i-sm" style="color:#7A9B87"></i><span id="so-sesi">-</span></span>
+              </div>
+              <div class="sw-center text-center my-7">
+                <div class="sw-display" id="so-display" aria-live="off">00:00</div>
+                <div class="sw-labels flex justify-center gap-10 mt-3 text-[12px] font-semibold tracking-[.12em]" style="color:#7A9B87"><span>MENIT</span><span>DETIK</span></div>
+                <div class="sw-totalline text-[13px] mt-3" style="color:#9DB8A8">Total sesi berjalan: <span class="tnum font-semibold text-white" id="so-total">00:00</span></div>
+              </div>
+              <div class="sw-btns grid grid-cols-2 gap-3">
+                <button class="btn btn-primary sw-btn" id="so-start" onclick="window.supSwMain()" style="background:#0B7A33"><i data-lucide="play"></i><span id="so-start-text">Start</span></button>
+                <button class="btn btn-lap sw-btn" id="so-lap" onclick="window.supSwLap()"><i data-lucide="flag"></i>Lap / Rekam</button>
+                <button class="btn btn-danger sw-btn" id="so-stop" onclick="window.supSwStop()"><i data-lucide="square"></i>Stop</button>
+                <button class="btn btn-dark sw-btn" id="so-reset" onclick="window.supSwReset()"><i data-lucide="rotate-ccw"></i>Reset</button>
+              </div>
+            </div>
+          </div>
+          <div class="space-y-5 min-w-0">
+            <div class="card p-5">
+              <div class="flex flex-wrap items-start gap-3">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#EEF3F0]"><i data-lucide="history" class="i-sm"></i></div>
+                <div class="flex-1 min-w-[180px]"><h2 class="h2">Siklus Tercatat (Sesi Supply)</h2><p class="text-[13px] muted" id="so-sub">Pilih style &amp; proses Supply untuk memulai.</p></div>
+              </div>
+              <div class="mt-4 rounded-xl p-4 flex flex-wrap gap-x-6 gap-y-2 items-center bg-[#DCEFE2] border border-[#C8DFCF] tnum" id="so-stats"></div>
+              <div class="mt-3" id="so-final"></div>
+              <div class="mt-3 flex flex-wrap items-center gap-2"><label for="so-mct" class="text-[13px] font-semibold" style="color:#14532D">Input CT manual</label><div class="input-icon" style="max-width:170px"><i data-lucide="keyboard"></i><input id="so-mct" class="input tnum" type="number" inputmode="decimal" min="0.1" max="3600" step="0.1" placeholder="detik" onkeydown="if(event.key==='Enter'){event.preventDefault();window.supObsAddManualCT();}"></div><button type="button" class="btn btn-soft" onclick="window.supObsAddManualCT()"><i data-lucide="plus" class="i-sm"></i>Tambah Siklus</button></div>
+              <div class="tbl-wrap mt-3 max-h-[420px] overflow-y-auto scroll-thin" id="so-table"></div>
+              <div class="flex flex-wrap gap-3 justify-between mt-5">
+                <button class="btn btn-soft btn-xl !text-base" onclick="window.supSwReset()"><i data-lucide="x"></i>Batal &amp; Reset</button>
+                <button class="btn btn-primary btn-xl !text-base flex-1 sm:flex-none" id="so-save" onclick="window.supObsSave()"><i data-lucide="save"></i><span id="so-save-text">Simpan ke Raw Data Supply</span></button>
+              </div>
+            </div>
+            <div id="so-unit-box" class="card p-5 hidden" style="border-color:#F2D7A6;background:#FFFBF2">
+              <div class="flex items-center gap-2 mb-3"><div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#FDEBC8]"><i data-lucide="hash" class="i-sm text-[#B45309]"></i></div><h3 class="h3" id="so-unit-title">Total Slider</h3></div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="field"><label for="so-unit" class="req" id="so-unit-label">Total Slider</label><input id="so-unit" class="input tnum" type="number" inputmode="numeric" min="1" step="1" placeholder="cth: 4" oninput="window.supObsUnitInput()"></div>
+                <div class="field"><label for="so-unitct" id="so-unitct-label">CT per slider</label><input id="so-unitct" class="input tnum font-bold" readonly tabindex="-1" placeholder="otomatis" style="background:#F4F8F5;color:#006B28"></div>
+              </div>
+              <p class="text-[11px] mt-2 text-[#92400E]">CT Proses = waktu untuk semua slider / puller dalam 1 tas.</p>
+            </div>
+            <div id="so-htl-box" class="card p-5 hidden" style="border-color:#F2D7A6;background:#FFFBF2">
+              <div class="flex flex-wrap items-center gap-2 mb-3"><div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#FDEBC8]"><i data-lucide="calculator" class="i-sm text-[#B45309]"></i></div><h3 class="h3 flex-1" id="so-calc-title">Perhitungan CT</h3><span class="text-[11px] text-[#92400E]" id="so-calc-formula">CT (calc) = CT &divide; Qty &times; Pemakaian per Tas</span></div>
+              <div id="so-calc-std">
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="so-std-grid">
+                <div class="field"><label for="so-qtyjig" class="req" id="so-qty-label">Qty Jig/Meja</label><input id="so-qtyjig" class="input tnum" type="number" inputmode="decimal" min="0.01" step="any" placeholder="cth: 4" oninput="window.supObsHtlInput()"></div>
+                <div class="field"><label for="so-cons" class="req">Pemakaian per Tas</label><input id="so-cons" class="input tnum" type="number" inputmode="decimal" min="0.0001" step="any" placeholder="cth: 2" oninput="window.supObsHtlInput()"></div>
+                <div class="field hidden" id="so-cttotal-wrap"><label for="so-cttotal"><span id="so-cttotal-label">CT Proses</span> <span class="muted2 font-normal">= Opt + Helper</span></label><input id="so-cttotal" class="input tnum font-bold" readonly tabindex="-1" placeholder="otomatis" style="background:#F4F8F5;color:#B45309"></div>
+                <div class="field"><label for="so-ctcalc" id="so-ctcalc-label">CT (calc)</label><input id="so-ctcalc" class="input tnum font-bold" readonly tabindex="-1" placeholder="otomatis" style="background:#F4F8F5;color:#006B28"></div>
+                <div class="field"><label for="so-stdpot">Potensi Output <span class="muted2 font-normal">pcs/jam</span></label><input id="so-stdpot" class="input tnum font-bold" readonly tabindex="-1" placeholder="otomatis" style="background:#F4F8F5;color:#0369A1"></div>
+              </div>
+              <div id="so-apt-rows" class="hidden space-y-2 mt-3">
+                <p class="text-[11px] text-[#92400E]">Stopwatch &amp; Input CT manual di atas merekam ke komponen yang aktif (tombol hijau). Tiap komponen juga bisa diisi manual di barisnya.</p>
+                  <div class="rounded-xl border border-[#E8D3A8] bg-white p-3 flex flex-wrap items-center gap-2" id="so-ac-0">
+                    <button type="button" class="btn btn-soft btn-sm min-w-[130px] justify-start" id="so-ac-0-btn" onclick="window.supObsSetCompA(0)" aria-pressed="false"><i data-lucide="timer" class="i-sm"></i>CT Opt</button>
+                    <span class="text-xs muted tnum" id="so-ac-0-n">0 siklus</span>
+                    <span class="text-sm font-bold tnum text-[#B45309]" id="so-ac-0-avg">-</span>
+                    <div class="ml-auto flex items-center gap-2"><div class="input-icon" style="max-width:120px"><i data-lucide="keyboard"></i><input id="so-act-0" class="input tnum" type="number" inputmode="decimal" min="0.1" max="3600" step="0.1" placeholder="detik" aria-label="Input manual CT Opt" onkeydown="if(event.key==='Enter'){event.preventDefault();window.supObsAddCompCTA(0);}"></div><button type="button" class="btn btn-soft btn-sm" onclick="window.supObsAddCompCTA(0)"><i data-lucide="plus" class="i-sm"></i>Tambah</button></div>
+                  </div>
+                  <div class="rounded-xl border border-[#E8D3A8] bg-white p-3 flex flex-wrap items-center gap-2" id="so-ac-1">
+                    <button type="button" class="btn btn-soft btn-sm min-w-[130px] justify-start" id="so-ac-1-btn" onclick="window.supObsSetCompA(1)" aria-pressed="false"><i data-lucide="timer" class="i-sm"></i>CT Helper</button>
+                    <span class="text-xs muted tnum" id="so-ac-1-n">0 siklus</span>
+                    <span class="text-sm font-bold tnum text-[#B45309]" id="so-ac-1-avg">-</span><span class="text-[11px] muted">(boleh 0)</span>
+                    <div class="ml-auto flex items-center gap-2"><div class="input-icon" style="max-width:120px"><i data-lucide="keyboard"></i><input id="so-act-1" class="input tnum" type="number" inputmode="decimal" min="0" max="3600" step="0.1" placeholder="detik" aria-label="Input manual CT Helper" onkeydown="if(event.key==='Enter'){event.preventDefault();window.supObsAddCompCTA(1);}"></div><button type="button" class="btn btn-soft btn-sm" onclick="window.supObsAddCompCTA(1)"><i data-lucide="plus" class="i-sm"></i>Tambah</button></div>
+                  </div>
+              </div>
+              <p id="so-htl-hint" class="text-[11px] mt-2 text-[#92400E]"></p>
+              </div>
+              <div id="so-calc-bordir" class="hidden">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="field"><label for="so-opt" class="req">Jumlah Opt</label><input id="so-opt" class="input tnum" type="number" inputmode="numeric" min="1" step="1" placeholder="cth: 2" oninput="window.supObsHtlInput()"></div>
+                  <div class="field"><label for="so-head">Jumlah Head Seharusnya <i data-lucide="lock" class="i-sm inline-block align-[-2px] muted"></i></label><input id="so-head" class="input tnum font-bold" readonly tabindex="-1" value="20" style="background:#F4F8F5"></div>
+                  <div class="field"><label for="so-headjalan" class="req">Jumlah Head Jalan</label><input id="so-headjalan" class="input tnum" type="number" inputmode="numeric" min="1" step="1" placeholder="cth: 18" oninput="window.supObsHtlInput()"></div>
+                  <div class="field"><label for="so-bctcalc">CT (calc) <span class="muted2 font-normal">total</span></label><input id="so-bctcalc" class="input tnum font-bold" readonly tabindex="-1" placeholder="otomatis" style="background:#F4F8F5;color:#B45309"></div>
+                  <div class="field"><label for="so-bavg">Avg CT <span class="muted2 font-normal">= CT (calc) &divide; Head Seharusnya</span></label><input id="so-bavg" class="input tnum font-bold" readonly tabindex="-1" placeholder="otomatis" style="background:#F4F8F5;color:#006B28"></div>
+                  <div class="field"><label for="so-bpot">Potensi Output <span class="muted2 font-normal">pcs/jam</span></label><input id="so-bpot" class="input tnum font-bold" readonly tabindex="-1" placeholder="otomatis" style="background:#F4F8F5;color:#0369A1"></div>
+                </div>
+                <p class="text-[11px] mt-2 mb-2 text-[#92400E]">CT (calc) = (CT Penataan &times; Jml Opt &divide; Head Jalan &times; Head Seharusnya) + (CT Potong Benang &times; Jml Opt &divide; Head Jalan &times; Head Seharusnya) + CT Mesin. Avg CT = CT (calc) &divide; Jumlah Head Seharusnya. Potensi Output = (2400 + 2400 &times; Allowance) &divide; Avg CT. Stopwatch &amp; Input CT manual di atas merekam ke komponen yang aktif (tombol hijau). Tiap komponen juga bisa diisi manual di barisnya.</p>
+                <div class="space-y-2">
+                  <div class="rounded-xl border border-[#E8D3A8] bg-white p-3 flex flex-wrap items-center gap-2" id="so-bc-0">
+                    <button type="button" class="btn btn-soft btn-sm min-w-[150px] justify-start" id="so-bc-0-btn" onclick="window.supObsSetComp(0)" aria-pressed="false"><i data-lucide="timer" class="i-sm"></i>CT Penataan</button>
+                    <span class="text-xs muted tnum" id="so-bc-0-n">0 siklus</span>
+                    <span class="text-sm font-bold tnum text-[#B45309]" id="so-bc-0-avg">-</span><span class="text-xs tnum text-[#7C4A03]" id="so-bc-0-adj"></span>
+                    <div class="ml-auto flex items-center gap-2"><div class="input-icon" style="max-width:120px"><i data-lucide="keyboard"></i><input id="so-bct-0" class="input tnum" type="number" inputmode="decimal" min="0.1" max="3600" step="0.1" placeholder="detik" aria-label="Input manual CT Penataan" onkeydown="if(event.key==='Enter'){event.preventDefault();window.supObsAddCompCT(0);}"></div><button type="button" class="btn btn-soft btn-sm" onclick="window.supObsAddCompCT(0)"><i data-lucide="plus" class="i-sm"></i>Tambah</button></div>
+                  </div>
+                  <div class="rounded-xl border border-[#E8D3A8] bg-white p-3 flex flex-wrap items-center gap-2" id="so-bc-1">
+                    <button type="button" class="btn btn-soft btn-sm min-w-[150px] justify-start" id="so-bc-1-btn" onclick="window.supObsSetComp(1)" aria-pressed="false"><i data-lucide="timer" class="i-sm"></i>CT Potong Benang</button>
+                    <span class="text-xs muted tnum" id="so-bc-1-n">0 siklus</span>
+                    <span class="text-sm font-bold tnum text-[#B45309]" id="so-bc-1-avg">-</span><span class="text-[11px] muted">(boleh 0)</span><span class="text-xs tnum text-[#7C4A03]" id="so-bc-1-adj"></span>
+                    <div class="ml-auto flex items-center gap-2"><div class="input-icon" style="max-width:120px"><i data-lucide="keyboard"></i><input id="so-bct-1" class="input tnum" type="number" inputmode="decimal" min="0" max="3600" step="0.1" placeholder="detik" aria-label="Input manual CT Potong Benang (boleh 0)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.supObsAddCompCT(1);}"></div><button type="button" class="btn btn-soft btn-sm" onclick="window.supObsAddCompCT(1)"><i data-lucide="plus" class="i-sm"></i>Tambah</button></div>
+                  </div>
+                  <div class="rounded-xl border border-[#E8D3A8] bg-white p-3 flex flex-wrap items-center gap-2" id="so-bc-2">
+                    <button type="button" class="btn btn-soft btn-sm min-w-[150px] justify-start" id="so-bc-2-btn" onclick="window.supObsSetComp(2)" aria-pressed="false"><i data-lucide="timer" class="i-sm"></i>CT Mesin</button>
+                    <span class="text-xs muted tnum" id="so-bc-2-n">0 siklus</span>
+                    <span class="text-sm font-bold tnum text-[#B45309]" id="so-bc-2-avg">-</span>
+                    <div class="ml-auto flex items-center gap-2"><div class="input-icon" style="max-width:120px"><i data-lucide="keyboard"></i><input id="so-bct-2" class="input tnum" type="number" inputmode="decimal" min="0.1" max="3600" step="0.1" placeholder="detik" aria-label="Input manual CT Mesin" onkeydown="if(event.key==='Enter'){event.preventDefault();window.supObsAddCompCT(2);}"></div><button type="button" class="btn btn-soft btn-sm" onclick="window.supObsAddCompCT(2)"><i data-lucide="plus" class="i-sm"></i>Tambah</button></div>
+                  </div>
+                </div>
+                <p id="so-bordir-hint" class="text-[11px] mt-2 text-[#92400E]"></p>
+              </div>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-center gap-2"><i data-lucide="notebook-pen" class="i-sm muted"></i><h3 class="h3">Catatan Observer Supply</h3></div>
+              <textarea id="so-note" class="input mt-3" placeholder="cth: Panel tebal butuh penyesuaian guide." oninput="window.supObsSaveDraft()"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ IE SUPPLY: CYCLE TIME REPORT SUPPLY == -->
+      <section id="sec-rep_sup" class="section hidden" aria-labelledby="t-repsup">
+        <div class="page-head">
+          <div><span class="badge b-green">IE SUPPLY &middot; AUDIT RESMI IE</span><h1 class="h1 mt-2" id="t-repsup">Cycle Time Report Supply</h1><p class="muted mt-1">Analisis Cycle Time Supply per Style &amp; Departemen / Line (gabungan seluruh observer), kebutuhan operator, dan identifikasi bottleneck.</p></div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-primary btn-xl !text-base" data-rpgate onclick="window.supPrintReport()"><i data-lucide="printer"></i>Cetak Laporan</button>
+            <button class="btn btn-secondary btn-xl !text-base" id="rs-pdf-btn" data-rpgate onclick="window.saveReportPdf('sup')"><i data-lucide="file-down"></i>Save PDF</button>
+            <button class="btn btn-secondary btn-xl !text-base" data-rpgate onclick="window.supExportReportCsv()"><i data-lucide="file-spreadsheet"></i>Export CSV</button>
+            <button class="btn btn-secondary btn-xl !text-base" data-rpgate onclick="window.supExportReportXlsx()"><i data-lucide="sheet"></i>Excel CT Supply</button>
+          </div>
+        </div>
+        <div class="card p-5">
+          <div class="flex flex-wrap justify-end items-center gap-3">
+            <span class="text-[13px] muted flex items-center gap-2"><i data-lucide="refresh-cw" class="i-sm"></i>Sinkronisasi terakhir: <span id="rs-sync">-</span></span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.4fr_1.2fr_auto] gap-3 mt-4 items-end">
+            <div class="field"><label for="rs-style">Style</label><select id="rs-style" class="input" onchange="window.supRepStyleChanged()"></select></div>
+            <div class="field"><label for="rs-dept">Departemen</label><select id="rs-dept" class="input" onchange="window.renderRepSup()"></select></div>
+            <div class="flex gap-2"><button class="btn btn-primary btn-icon !min-h-[42px]" onclick="window.renderRepSup()" aria-label="Terapkan filter"><i data-lucide="filter"></i></button><button class="btn btn-soft btn-icon !min-h-[42px]" onclick="window.supRepReset()" title="Reset filter" aria-label="Reset filter"><i data-lucide="rotate-ccw"></i></button></div>
+          </div>
+        </div>
+        <div class="card p-5 mt-4">
+          <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="h3 flex items-center gap-2"><i data-lucide="sliders-horizontal" class="i-sm"></i>Parameter Laporan Supply</h2></div>
+          <div class="rp-param-grid mt-3">
+            <div class="field"><label for="rs-amount">Target Amount ($) <span class="muted2 font-normal">- global</span></label><input id="rs-amount" class="input tnum" readonly tabindex="-1" style="background:#F2F7F4"></div>
+            <div class="field"><label for="rs-allow">Allowance <span class="muted2 font-normal">- global Supply</span></label><div class="rp-amt"><input id="rs-allow" class="input tnum" readonly tabindex="-1" style="background:#F2F7F4"><button type="button" class="btn btn-secondary btn-icon hidden" id="rs-allow-btn" onclick="window.openSupAllowanceModal()" title="Ubah Allowance global Supply (Super Admin)" aria-label="Ubah Allowance global Supply"><i data-lucide="pencil" class="i-sm"></i></button></div></div>
+            <div class="field"><label for="rs-fob">FOB ($) <span id="rs-fob-ref" class="font-normal" style="color:#B45309"></span></label><input id="rs-fob" type="number" min="0" step="0.01" class="input tnum" placeholder="cth: 9.78" oninput="window.supRepParamInput()"></div>
+            <div class="field"><label for="rs-target">Target / Jam (pcs) <span class="muted2 font-normal">- otomatis</span></label><input id="rs-target" class="input tnum" readonly tabindex="-1" style="background:#F2F7F4" placeholder="Isi FOB"></div>
+            <div class="flex flex-wrap gap-2"><button class="btn btn-primary" id="rs-param-save" onclick="window.supRepSaveMeta()"><i data-lucide="save" class="i-sm"></i>Simpan Parameter</button></div>
+          </div>
+          <div id="rs-fob-sug" class="fob-sug-wrap"></div>
+          <div id="rs-param-warn" class="rp-param-warn hidden"></div>
+        </div>
+        <div id="rs-final"></div>
+        <div class="card mt-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-5 pb-3"><h2 class="h2 flex items-center gap-2"><span class="w-1.5 h-5 rounded bg-[#22A447]"></span>Cycle Time Report Supply</h2>
+            <div class="flex flex-wrap gap-2"><button class="btn btn-soft btn-sm hidden" id="rs-edit-cancel" onclick="window.supEditCancel()">Batal</button><button class="btn btn-secondary btn-sm" id="rs-edit-btn" onclick="window.supEditToggle()"></button><button class="btn btn-secondary btn-sm" data-rpgate onclick="window.supExportReportXlsx()"><i data-lucide="sheet" class="i-sm"></i>Excel CT Supply</button></div></div>
+          <div class="px-3 sm:px-5 pb-5 scroll-thin" style="overflow-x:auto;max-width:100%"><div id="rs-sheet" class="ctr-sheet"></div></div>
+        </div>
+      </section>
+
+      <!-- ============================ IE SUPPLY: BANK DATA REPORT SUPPLY === -->
+      <section id="sec-pct_proc" class="section hidden" aria-labelledby="t-pctproc">
+        <div class="text-sm muted mb-2"><span class="bk-plant">Plant</span> / IE Supply / <b class="text-[#0D1912]">Persentase Proses</b></div>
+        <div class="page-head">
+          <div><h1 class="h1" id="t-pctproc">Persentase Proses</h1>
+            <p class="muted mt-1">Jumlah proses Supply per departemen pada tiap style dan persentasenya terhadap total proses style tersebut (sumber: Master Proses Supply, proses aktif).</p></div>
+          <div class="flex flex-wrap gap-2"><button class="btn btn-secondary" id="pp-refresh" onclick="window.supPctRefresh(this)" title="Muat ulang data Master Proses Supply dari server"><i data-lucide="refresh-cw" class="i-sm"></i>Refresh</button><button class="btn btn-primary" onclick="window.supPctExport('proc')"><i data-lucide="sheet" class="i-sm"></i>Unduh Excel</button></div>
+        </div>
+        <div class="seg pct-tabs mb-4" role="tablist" id="pp-tabs"><button type="button" data-tab="all" onclick="window.supPctTab('proc','all')"><i data-lucide="list" class="i-sm"></i>Semua Style (Master)</button><button type="button" data-tab="run" onclick="window.supPctTab('proc','run')"><i data-lucide="activity" class="i-sm"></i>Style Jalan (Status J)</button></div>
+        <div class="card p-5">
+          <div class="grid grid-cols-1 md:grid-cols-[1.6fr_1fr_1fr] gap-3 items-end">
+            <div class="field"><label for="pp-q">Cari Style</label><div class="input-icon"><i data-lucide="search"></i><input id="pp-q" class="input" autocomplete="off" placeholder="Kode style, deskripsi, atau buyer" oninput="window.supPctRender('proc')"></div></div>
+            <div class="field"><label for="pp-buyer">Buyer</label><select id="pp-buyer" class="input" onchange="window.supPctRender('proc')"></select></div>
+            <div class="field"><label for="pp-sort">Urutkan</label><select id="pp-sort" class="input" onchange="window.supPctRender('proc')"><option value="style">Kode style (A-Z)</option><option value="desc">Total terbanyak</option><option value="asc">Total tersedikit</option><option value="j">Jumlah J terbanyak</option></select></div>
+          </div>
+        </div>
+        <div id="pp-run" class="mt-4"></div>
+        <div class="card mt-4">
+          <div class="p-5 pb-3 flex flex-wrap items-center gap-2"><h2 class="h3 flex-1 flex items-center gap-2"><i data-lucide="percent" class="i-sm"></i>Proses per Departemen per Style</h2><span id="pp-count" class="badge b-gray"></span></div>
+          <div class="px-3 pb-3" id="pp-table"></div>
+        </div>
+      </section>
+
+      <section id="sec-pct_ct" class="section hidden" aria-labelledby="t-pctct">
+        <div class="text-sm muted mb-2"><span class="bk-plant">Plant</span> / IE Supply / <b class="text-[#0D1912]">Persentase Cycle Time</b></div>
+        <div class="page-head">
+          <div><h1 class="h1" id="t-pctct">Persentase Cycle Time</h1>
+            <p class="muted mt-1">Total Cycle Time Supply per departemen pada tiap style dan persentasenya terhadap total CT style tersebut.</p></div>
+          <div class="flex flex-wrap gap-2"><button class="btn btn-secondary" id="pc-refresh" onclick="window.supPctRefresh(this)" title="Muat ulang data Master Proses Supply dari server"><i data-lucide="refresh-cw" class="i-sm"></i>Refresh</button><button class="btn btn-primary" onclick="window.supPctExport('ct')"><i data-lucide="sheet" class="i-sm"></i>Unduh Excel</button></div>
+        </div>
+        <div class="seg pct-tabs mb-4" role="tablist" id="pc-tabs"><button type="button" data-tab="all" onclick="window.supPctTab('ct','all')"><i data-lucide="list" class="i-sm"></i>Semua Style (Master)</button><button type="button" data-tab="run" onclick="window.supPctTab('ct','run')"><i data-lucide="activity" class="i-sm"></i>Style Jalan (Status J)</button></div>
+        <div class="card p-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.4fr_1.3fr_1fr_1fr] gap-3 items-end">
+            <div class="field"><label for="pc-q">Cari Style</label><div class="input-icon"><i data-lucide="search"></i><input id="pc-q" class="input" autocomplete="off" placeholder="Kode style, deskripsi, atau buyer" oninput="window.supPctRender('ct')"></div></div>
+            <div class="field"><label for="pc-src">Sumber CT</label><select id="pc-src" class="input" onchange="window.supPctRender('ct')"><option value="ref">CT Referensi Pre-Prod (Master Proses Supply)</option><option value="act">CT Aktual (Observasi CT Supply)</option></select></div>
+            <div class="field"><label for="pc-buyer">Buyer</label><select id="pc-buyer" class="input" onchange="window.supPctRender('ct')"></select></div>
+            <div class="field"><label for="pc-sort">Urutkan</label><select id="pc-sort" class="input" onchange="window.supPctRender('ct')"><option value="style">Kode style (A-Z)</option><option value="desc">Total CT terbesar</option><option value="asc">Total CT terkecil</option><option value="j">Jumlah J terbanyak</option></select></div>
+          </div>
+          <p class="text-[12.5px] muted mt-3" id="pc-note"></p>
+        </div>
+        <div id="pc-run" class="mt-4"></div>
+        <div class="card mt-4">
+          <div class="p-5 pb-3 flex flex-wrap items-center gap-2"><h2 class="h3 flex-1 flex items-center gap-2"><i data-lucide="timer" class="i-sm"></i>Cycle Time per Departemen per Style</h2><span id="pc-count" class="badge b-gray"></span></div>
+          <div class="px-3 pb-3" id="pc-table"></div>
+        </div>
+      </section>
+
+      <section id="sec-mp_sup" class="section hidden" aria-labelledby="t-mpsup">
+        <div class="text-sm muted mb-2"><span class="bk-plant">Plant</span> / IE Supply / <b class="text-[#0D1912]">MP Calculation</b></div>
+        <div class="page-head">
+          <div><h1 class="h1" id="t-mpsup">MP Calculation</h1>
+            <p class="muted mt-1">Kebutuhan operator Supply per style dikali total line jalan (status J di file stok Supermarket 1, 2, dan 3).</p></div>
+          <div class="flex flex-wrap gap-2"><button class="btn btn-secondary" onclick="window.supPctRefresh(this)" title="Muat ulang data IE Supply dari server"><i data-lucide="refresh-cw" class="i-sm"></i>Refresh</button><button class="btn btn-secondary role-capture" onclick="window.supPctUploadRun()"><i data-lucide="upload" class="i-sm"></i>Upload file stok</button><button class="btn btn-primary" id="smp-xl" onclick="window.supMpXlsx()"><i data-lucide="sheet" class="i-sm"></i>Unduh Excel</button></div>
+        </div>
+        <div class="card p-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div class="field"><label for="smp-date">Tanggal</label><div class="flex items-center gap-2"><button type="button" id="smp-prev" class="btn btn-soft btn-icon shrink-0" onclick="window.supMpStep(-1)" title="Tanggal sebelumnya" aria-label="Tanggal sebelumnya"><i data-lucide="chevron-left"></i></button><input id="smp-date" type="date" class="input tnum flex-1 min-w-0" onchange="window.supMpTypeDate(this.value)"><button type="button" id="smp-next" class="btn btn-soft btn-icon shrink-0" onclick="window.supMpStep(1)" title="Tanggal berikutnya" aria-label="Tanggal berikutnya"><i data-lucide="chevron-right"></i></button><button type="button" id="smp-man" class="btn btn-soft shrink-0" onclick="window.supMpPickDate(window.supMpSt.date === '' ? '' : '-')" title="Isi manual (tanpa file)">Manual</button></div></div>
+            <div class="field"><label for="smp-dept">Departemen</label><select id="smp-dept" class="input" onchange="window.renderMpSup()"></select></div>
+            <div class="field" id="smp-add-box"><label for="smp-style">Tambah Style</label><select id="smp-style" class="input" onchange="window.supMpAdd(this.value)"></select></div>
+          </div>
+          <p class="text-[12.5px] muted mt-3">Kebutuhan operator per style = jumlah (Target &divide; Potensi) tiap proses departemen Supply. CT aktual dipakai lebih dulu; proses yang belum diambil CT-nya memakai CT Ref Pre-Prod.</p><p id="smp-dept-note" class="text-[12px] mt-1" style="color:#92400E"></p>
+        </div>
+        <div id="smp-src" class="mt-4"></div>
+        <div class="card mt-4">
+          <div class="p-5 pb-3 flex flex-wrap items-center gap-2"><h2 class="h3 flex-1 flex items-center gap-2"><i data-lucide="calculator" class="i-sm"></i>Kebutuhan Operator per Style</h2><span id="smp-count" class="badge b-gray"></span></div>
+          <div class="px-3 pb-3 tbl-wrap" id="smp-table"></div>
+        </div>
+      </section>
+
+      <section id="sec-bank_sup" class="section hidden" aria-labelledby="t-banksup">
+        <div class="text-sm muted mb-2"><span class="bk-plant">Plant</span> / IE Supply / <b class="text-[#0D1912]">Bank Data Report Supply</b></div>
+        <div class="page-head">
+          <div><h1 class="h1" id="t-banksup">Bank Data Report Supply</h1>
+            <p class="text-[13px] font-semibold text-[#006B28] mt-1 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#22A447]"></span>Total <span id="bs-total-raw" class="tnum">0</span> Raw Data Supply Terarsip</p>
+            <p class="text-[13px] muted flex items-center gap-2"><i data-lucide="refresh-ccw" class="i-sm"></i>Gabungan pengamatan beberapa observer lintas departemen (sinkronisasi terakhir: <span id="bs-sync">-</span>)</p></div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-secondary bs-only-data" onclick="document.getElementById('bs-adv').classList.toggle('hidden')"><i data-lucide="sliders-horizontal" class="i-sm"></i>Filter Lanjutan</button>
+            <button class="btn btn-secondary bs-only-data" onclick="window.supExportBankCsv()"><i data-lucide="download" class="i-sm"></i>Export CSV</button>
+            <button class="btn btn-primary" onclick="window.supReload(true)"><i data-lucide="refresh-cw" class="i-sm"></i>Refresh Data</button>
+          </div>
+        </div>
+        <div class="seg pct-tabs mb-4" role="tablist" id="bs-tabs"><button type="button" role="tab" data-tab="data" class="on" onclick="window.supAlertTab('data')"><i data-lucide="archive" class="i-sm"></i>Data Observasi</button><button type="button" role="tab" data-tab="alert" onclick="window.supAlertTab('alert')"><i data-lucide="bell-ring" class="i-sm"></i><span>CT Supply Alert</span><span id="bs-alert-n" class="badge b-red tnum hidden" style="margin-left:6px"></span></button></div>
+        <div id="bs-pane-alert" class="hidden"></div>
+        <div id="bs-pane-data">
+        <div class="card p-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr] gap-3">
+            <div class="field"><label for="bs-q">Cari Data</label><div class="input-icon"><i data-lucide="search"></i><input id="bs-q" class="input" placeholder="Nama proses, style, departemen, operator, observer, sesi" oninput="window.debounced('bs',window.renderBankSup)"></div></div>
+            <div class="field"><label for="bs-dept">Departemen</label><select id="bs-dept" class="input" onchange="window.bsPageReset();window.renderBankSup()"></select></div>
+            <div class="field"><label for="bs-style">Style</label><select id="bs-style" class="input" onchange="window.bsPageReset();window.renderBankSup()"></select></div>
+          </div>
+          <div id="bs-adv" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+            <div class="field"><label for="bs-sort">Urutkan</label><select id="bs-sort" class="input" onchange="window.renderBankSup()"><option value="new">Terbaru</option><option value="old">Terlama</option><option value="ct-desc">CT Tertinggi</option><option value="ct-asc">CT Terendah</option></select></div>
+            <div class="field"><label for="bs-observer">Observer</label><select id="bs-observer" class="input" onchange="window.bsPageReset();window.renderBankSup()"></select></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
+            <div class="flex flex-wrap items-center gap-2"><span class="label-caps mr-1">Filter Aktif:</span><span id="bs-chips" class="flex flex-wrap gap-2"></span><button class="text-sm font-semibold text-[#006B28] hover:underline min-h-[32px] px-1" onclick="window.bsReset()">Reset Semua</button></div>
+            <div class="seg" style="margin:0"><button id="bs-v-style" class="on" onclick="window.bsSetView('style')">Per Style &amp; Dept</button><button id="bs-v-group" onclick="window.bsSetView('group')">Per Sesi</button><button id="bs-v-flat" onclick="window.bsSetView('flat')">Per Siklus</button></div>
+          </div>
+        </div>
+        <div class="card mt-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 p-5 pb-3"><h2 class="h2 flex items-center gap-2"><i data-lucide="table-2" class="text-[#006B28]"></i><span id="bs-title">Daftar Pengamatan Supply per Style &amp; Departemen</span> <span class="badge b-gray" id="bs-count">0 entri</span></h2></div>
+          <div class="tbl-wrap" id="bs-table"></div>
+          <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-[#EEF3F0]" id="bs-pager"></div>
+        </div>
+        </div>
+      </section>
+
+      <!-- ============================ MUTASI =============================== -->
+      <section id="sec-perf" class="section hidden" aria-labelledby="t-perf">
+        <div class="page-head">
+          <div><h1 class="h1" id="t-perf">Performa Karyawan</h1>
+            <p class="text-[13px] muted mt-1">Semua operator yang pernah diambil cycle time-nya. Potensial output per operator dibandingkan dengan target line &amp; style.</p></div>
+          <div class="flex flex-wrap gap-2"><button class="btn btn-secondary" id="pf-dl" onclick="window.downloadPerf()" title="Unduh data performa sesuai filter (Excel)"><i data-lucide="download" class="i-sm"></i>Download</button><button class="btn btn-primary" onclick="window.refreshData()"><i data-lucide="refresh-cw" class="i-sm"></i>Refresh Data</button></div>
+        </div>
+        <div class="card p-4 flex flex-wrap gap-3 items-end">
+          <div class="field flex-1 min-w-[240px]"><label for="pf-q">Cari</label><div class="input-icon"><i data-lucide="search"></i><input id="pf-q" class="input" placeholder="Ketik NIK, nama operator, atau nama proses" autocomplete="off" oninput="window.debounced('pf',function(){window.perfUi.page=1;window.renderPerf();})"></div></div>
+          <div class="field" style="min-width:230px"><label for="pf-mk">Masa Kerja</label><select id="pf-mk" class="input" onchange="window.perfUi.page=1;window.renderPerf()"><option value="">Semua masa kerja</option></select></div>
+          <div class="field" style="min-width:200px"><label for="pf-sort">Urutkan</label><select id="pf-sort" class="input" onchange="window.perfUi.page=1;window.renderPerf()"><option value="nama">Nama (A-Z)</option><option value="hi">% Performa tertinggi</option><option value="lo">% Performa terendah</option><option value="mk">Masa kerja terlama</option></select></div>
+          <span class="text-[13px] muted pb-3" id="pf-info"></span>
+        </div>
+        <div class="card mt-4 overflow-hidden"><div class="tbl-wrap" id="pf-table"></div><div class="px-4 py-3 border-t border-[#EEF3F0]" id="pf-pager"></div></div>
+      </section>
+
+      <section id="sec-dpo" class="section hidden" aria-labelledby="t-dpo">
+        <div class="page-head">
+          <div><h1 class="h1" id="t-dpo">Daily Potensial Output</h1>
+            <p class="text-[13px] muted mt-1">Style dominan per line dari file produksi harian, dibandingkan dengan target dan potential output hasil cycle time.</p></div>
+          <div class="flex flex-wrap gap-2">
+            <div id="dpo-admin" class="flex flex-wrap gap-2">
+              <button class="btn btn-secondary" id="dpo-up" onclick="window.dpoUploadProd()"><i data-lucide="upload" class="i-sm"></i>Upload File Produksi</button>
+            </div>
+            <button class="btn btn-secondary role-capture" onclick="window.openCtCopy()" title="Salin data Cycle Time dari style yang pernah diambil di line ini ke style baru"><i data-lucide="copy" class="i-sm"></i>Salin CT ke Style Baru</button>
+            <button class="btn btn-primary" onclick="window.dpoExport()"><i data-lucide="sheet" class="i-sm"></i>Export Excel</button>
+          </div>
+        </div>
+        <div id="dpo-files" class="mb-3"></div>
+        <div class="seg mb-4"><button id="dpo-tab-daily" class="on" onclick="window.dpoTab('daily')">Laporan Harian</button><button id="dpo-tab-sum" onclick="window.dpoTab('sum')">Summary</button></div>
+        <div id="dpo-body"></div>
+      </section>
+
+
+      <section id="sec-prod" class="section hidden" aria-labelledby="t-prod">
+        <div class="page-head">
+          <div>
+            <div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-prod">Productivity</h1><span class="badge b-green">PT KMJ Summary</span></div>
+            <p class="text-[13px] muted mt-1 max-w-3xl">Ringkasan <b>Grand Total Amount PT KMJ</b> dari sheet Summary bulan (upload file Excel harian / bulanan), dapat difilter per tanggal, per bulan, maupun per tahun.</p>
+          </div>
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="field"><label for="prod-year">Tahun</label><select id="prod-year" class="input tnum" style="min-width:118px" onchange="window.prodSetYear(this.value)"></select></div>
+            <div class="field"><label for="prod-month">Bulan</label><select id="prod-month" class="input" style="min-width:155px" onchange="window.prodSetMonth(this.value)"></select></div>
+            <div class="field"><label>Tampilan</label>
+              <div class="seg" style="margin:0">
+                <button type="button" id="prod-mode-day" class="on" onclick="window.prodSetMode('day')">Per Tanggal</button>
+                <button type="button" id="prod-mode-month" onclick="window.prodSetMode('month')">Per Bulan</button>
+                <button type="button" id="prod-mode-year" onclick="window.prodSetMode('year')">Per Tahun</button>
+              </div>
+            </div>
+            <input id="prod-file-in" type="file" accept=".xlsx,.xlsm,.xls" multiple class="hidden" onchange="window.prodHandleUpload(this.files)">
+            <button id="prod-up-btn" class="btn btn-primary" onclick="window.prodTriggerUpload()" title="Upload file Excel Summary Productivity (harian / bulanan)"><i data-lucide="upload" class="i-sm"></i>Upload Excel</button>
+            <button class="btn btn-soft btn-icon" onclick="window.prodSync()" title="Muat ulang data" aria-label="Muat ulang"><i data-lucide="refresh-cw" class="i-sm"></i></button>
+            <button class="btn btn-soft" onclick="window.prodExportExcel()"><i data-lucide="download" class="i-sm"></i>Export Excel</button>
+          </div>
+        </div>
+        <div id="prod-status"></div>
+        <div id="prod-charts" class="prod-charts-grid mb-4"></div>
+      </section>
+
+      <section id="sec-reward" class="section hidden" aria-labelledby="t-reward">
+        <div class="page-head">
+          <div><div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-reward">Reward System</h1><span class="badge b-admin"><i data-lucide="lock" class="i-sm"></i>Khusus Super Admin</span></div>
+            <p class="text-[13px] muted mt-1 max-w-3xl">Penilaian mingguan PT. Kanindo Makmur Jaya (Jumat s/d Kamis, closing setiap Kamis).</p></div>
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="field"><label for="rw-week">Periode Closing (Jumat-Kamis)</label><select id="rw-week" class="input" style="min-width:230px" onchange="window.rwPickWeek(this.value)"></select></div>
+            <div class="field"><label for="rw-from">Dari (Jum)</label><input id="rw-from" type="date" class="input tnum" style="width:142px" onchange="window.rwSetRange()"></div>
+            <div class="field"><label for="rw-to">Sampai (Kam)</label><input id="rw-to" type="date" class="input tnum" style="width:142px" onchange="window.rwSetRange()"></div>
+            <button class="btn btn-soft btn-icon" onclick="window.rwReload()" title="Muat ulang data" aria-label="Muat ulang"><i data-lucide="refresh-cw" class="i-sm"></i></button>
+            
+            <button id="rw-dl" class="btn btn-primary" onclick="window.rwExportExcel()"><i data-lucide="download" class="i-sm"></i>Export Excel</button>
+          </div>
+        </div>
+        <div id="rw-sources" class="mb-4"></div>
+        <div id="rw-params-bar" class="mb-4"></div>
+        <div class="seg mb-4">
+          <button id="rw-tab-rank" class="on" onclick="window.rwSetTab('rank')">Ranking &amp; Juara</button>
+          <button id="rw-tab-detail" onclick="window.rwSetTab('detail')">Detail Harian</button>
+          <button id="rw-tab-inv" onclick="window.rwSetTab('inv')">Tracking Inventory</button>
+        </div>
+        <div id="rw-body"></div>
+      </section>
+
+      <section id="sec-mutasi" class="section hidden" aria-labelledby="t-mutasi">
+        <div class="text-xs font-semibold tracking-[.06em] uppercase muted mb-2"><span class="bk-plant">Plant</span> / Operasional IE / <span class="text-[#006B28]">Mutasi Line</span></div>
+        <div class="page-head">
+          <div><div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-mutasi">Mutasi Line</h1><span class="badge b-admin"><i data-lucide="lock" class="i-sm"></i>Akses Khusus Admin</span></div>
+            <p class="muted mt-1 max-w-3xl">Memindahkan seluruh data pengamatan (Bank Data) dari satu line ke line lain. Jika line tujuan sudah punya data, data kedua line saling ditukar.</p></div>
+          <div class="card-dark px-5 py-3"><div class="text-xs" style="color:#7A9B87">Target Imbas</div><div class="font-semibold flex items-center gap-2" id="mt-target"><span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>-</div></div>
+        </div>
+        <form id="mt-form" class="card p-5 sm:p-6" onsubmit="window.handleMutasi(event)" novalidate>
+          <div class="flex flex-wrap items-start gap-3">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center bg-[#006B28]"><i data-lucide="arrow-left-right" class="text-white"></i></div>
+            <div class="flex-1"><h2 class="h2">Form Mutasi Line</h2><p class="text-[13px] muted">Pilih line asal dan line tujuan. Semua data pengamatan line asal ikut pindah.</p></div>
+          </div>
+          <div id="mt-alert" class="form-alert hidden mt-4" role="alert"></div>
+          <div class="mt-row gap-4 mt-5 items-start">
+            <div class="field"><label for="mt-asal" class="req">Line Asal</label><select id="mt-asal" class="input" onchange="window.mutasiAsalChanged()"></select><p class="text-[13px] muted mt-1.5" id="mt-asal-info">&nbsp;</p></div>
+            <div class="flex hide-lg flex-col items-center pt-6"><div class="w-12 h-12 rounded-full flex items-center justify-center bg-[#006B28] text-white"><i data-lucide="arrow-right-left" id="mt-arrow"></i></div><span class="text-xs muted mt-1" id="mt-mode">Pindah</span></div>
+            <div class="field"><label for="mt-tujuan" class="req">Line Tujuan</label><select id="mt-tujuan" class="input" onchange="window.mutasiPreview()"></select><p class="text-[13px] muted mt-1.5" id="mt-tujuan-info">&nbsp;</p></div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-4 mt-2">
+            <div class="space-y-4"><div class="field"><label for="mt-mdate" class="req">Tanggal Mutasi</label><input id="mt-mdate" type="date" class="input tnum"><p class="text-[13px] muted mt-1.5">Tanggal mutasi dilakukan / dicatat.</p></div><div class="field"><label for="mt-date" class="req">Tanggal Aktif</label><input id="mt-date" type="date" class="input tnum" onchange="window.mutasiPreview()"><p class="text-[13px] muted mt-1.5" id="mt-date-info">Data sebelum tanggal aktif tetap milik line semula; data sejak tanggal aktif dipindah.</p></div></div>
+            <div class="field"><label for="mt-note" class="req">Alasan &amp; Keterangan Mutasi</label><textarea id="mt-note" class="input" maxlength="300" placeholder="cth: Line 12 dipindah ke gedung B, nomor line berubah menjadi Line 40." oninput="document.getElementById('mt-count').textContent=this.value.length"></textarea><p class="text-xs muted2 text-right mt-1"><span id="mt-count">0</span> / 300 karakter</p></div>
+          </div>
+          <div class="card-tint p-4 mt-3 flex gap-3">
+            <div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#006B28] shrink-0"><i data-lucide="shield-check" class="i-sm text-white"></i></div>
+            <div class="text-[13.5px] text-[#14532D]"><b>Aturan Mutasi Line</b> <span class="badge b-gray ml-1">SYSTEM RULE</span><br>Seluruh data <b>Line Asal</b> dan <b>Line Tujuan</b> saling <b>ditukar</b>: Cycle Time / Bank Data, layout, parameter Cycle Time Report, Daily Potensial Output, Summary dan Reward System. Data berdasarkan tanggal hanya ditukar bila bertanggal <b>sebelum Tanggal Aktif</b>. Master proses mengikuti Style. Setiap mutasi tercatat di riwayat.</div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-3 mt-5"><button type="button" class="btn btn-soft btn-xl !text-base" onclick="window.mutasiReset()"><i data-lucide="rotate-ccw"></i>Reset Form</button><button type="submit" class="btn btn-primary btn-xl !text-base"><i data-lucide="circle-check"></i>Proses &amp; Simpan Mutasi</button></div>
+        </form>
+        <div class="card p-5 sm:p-6 mt-5">
+          <div class="flex flex-wrap items-start gap-3 justify-between">
+            <div class="flex gap-3"><div class="w-11 h-11 rounded-xl flex items-center justify-center bg-[#EEF3F0]"><i data-lucide="history"></i></div><div><h2 class="h2 flex flex-wrap items-center gap-2">Riwayat Mutasi Line <span class="badge b-gray" id="mt-total">0</span></h2><p class="text-[13px] muted">Audit log setiap perpindahan Style antar line.</p></div></div>
+            
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-3 mt-4 p-3 rounded-xl bg-[#F2F7F4]">
+            <div class="input-icon"><i data-lucide="search"></i><input id="mh-q" class="input !bg-white" placeholder="Cari berdasarkan line, keterangan, atau admin..." oninput="window.debounced('mh',window.renderMutasiHistory)" aria-label="Cari riwayat mutasi"></div>
+            <input id="mh-from" type="date" class="input !bg-white tnum" onchange="window.renderMutasiHistory()" aria-label="Dari tanggal">
+            <input id="mh-to" type="date" class="input !bg-white tnum" onchange="window.renderMutasiHistory()" aria-label="Sampai tanggal">
+          </div>
+          <div class="tbl-wrap mt-4" id="mh-table"></div>
+          <div class="flex flex-wrap items-center justify-between gap-3 mt-3" id="mh-pager"></div>
+        </div>
+      </section>
+
+      <!-- ============================ USERS ================================ -->
+      <section id="sec-users" class="section hidden" aria-labelledby="t-users">
+        <div class="text-sm muted mb-2 flex items-center gap-2"><span class="bk-plant">Plant</span><i data-lucide="chevron-right" class="i-sm"></i>Pengaturan Sistem<i data-lucide="chevron-right" class="i-sm"></i><span class="font-semibold text-[#006B28]">Manajemen User</span></div>
+        <div class="page-head">
+          <div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-users">Manajemen Pengguna &amp; Hak Akses</h1><span class="pill !bg-[#E4EDE7] text-[13px]"><span class="w-2 h-2 rounded-full bg-[#22A447]"></span>Total <b id="us-total" class="tnum">0</b> Pengguna</span></div>
+          <button class="btn btn-primary btn-xl !text-base" onclick="window.openUserModal()"><i data-lucide="user-plus"></i>Tambah Pengguna Baru</button>
+        </div>
+        <div id="us-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+        <div class="card p-4 mt-4 flex flex-wrap gap-3 items-center">
+          <div class="input-icon flex-1 min-w-[240px]"><i data-lucide="search"></i><input id="us-q" class="input" placeholder="Cari nama lengkap, username, atau NIK" oninput="window.debounced('us',window.renderUsers)"></div>
+          <select id="us-role" class="input !w-auto" onchange="window.renderUsers()" aria-label="Filter role"><option value="">Semua Role (Admin, Observer, Viewer)</option><option>Admin</option><option>Observer</option><option>Viewer</option></select>
+          <select id="us-status" class="input !w-auto" onchange="window.renderUsers()" aria-label="Filter status"><option value="">Semua Status (Aktif &amp; Nonaktif)</option><option value="1">Aktif</option><option value="0">Nonaktif</option></select>
+          <span id="us-chips" class="flex gap-2 flex-wrap w-full"></span>
+        </div>
+        <div class="card mt-4"><div class="tbl-wrap" id="us-table"></div><div class="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-[#EEF3F0]" id="us-pager"></div></div>
+        <div class="card-dark p-6 mt-5 flex flex-wrap items-center gap-5">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background:#172A20"><i data-lucide="shield-check" style="color:#4ADE80"></i></div>
+          <div class="flex-1 min-w-[260px]"><h3 class="text-[18px] font-semibold">Kebijakan Otentikasi &amp; Akses</h3><p class="text-[14px] mt-1" style="color:#9DB8A8">Kata sandi disimpan sebagai hash SHA-256. Setiap aksi di server memeriksa role pengguna, dan akun nonaktif langsung kehilangan akses pada permintaan berikutnya.</p></div>
+          
+        </div>
+      </section>
+      <footer class="no-print text-center text-[12px] muted2 mt-10 pb-6 cr-line" data-copyright data-no-i18n translate="no">&copy; 2026 <a href="mailto:azka.latif@ptkmj.com" target="_blank" rel="noopener" class="cr-author" title="azka.latif@ptkmj.com">Azka Latif Noor</a> - Industrial Engineering PT Kanindo Makmur Jaya</footer>
+    </main>
+  </div>
+</div>
+
+<!-- Report print preview (full-screen overlay) -->
+<div id="print-preview" class="hidden fixed inset-0 z-[70] overflow-auto scroll-thin" style="background:#E4EDE7;overscroll-behavior:contain">
+  <div class="sticky top-3 z-10 mx-auto max-w-[980px] px-3 no-print">
+    <div class="card-dark rounded-[28px] px-5 py-3 flex flex-wrap items-center gap-3">
+      <button class="btn btn-ghost !text-[#9DB8A8] hover:!bg-[#172A20] hover:!text-white" onclick="window.closePrintPreview()"><i data-lucide="arrow-left"></i>Kembali ke Laporan</button>
+      <span class="flex items-center gap-2 font-semibold"><span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>Mode Pratinjau Cetak Resmi (<span id="print-orient">Letter</span> &middot; Fit 1 halaman)</span>
+      <button class="btn btn-primary ml-auto" onclick="window.printNow('print-sheet', { orient: window.appState.ui.printOrient })"><i data-lucide="printer"></i>Cetak</button><button class="btn btn-secondary" id="pp-pdf-btn" onclick="window.saveReportPdf(true)"><i data-lucide="file-down"></i>Save PDF</button>
+    </div>
+  </div>
+  <div class="py-6 px-3"><div id="print-sheet" class="print-sheet"></div></div>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast-zone" aria-live="polite" aria-atomic="false"></div>
+<script src="js/app.js"></script>
+<script src="js/hak-cipta.js"></script></body></html>

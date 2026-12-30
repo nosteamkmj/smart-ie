@@ -1,0 +1,1 @@
+window.SMARTIE_CONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbyzL2njo5O-l-hg2q_2JB918CEBp-rg1EQkV4cP_o58C921-YpFSbujf-1MbAjJnxji/exec' };
