@@ -45,7 +45,7 @@
 
     <div class="bg-[#F4F8F5] flex items-center justify-center p-5 sm:p-10">
       <form id="login-form" class="card w-full max-w-[520px] p-7 sm:p-10" onsubmit="window.handleLogin(event)" novalidate>
-        <div class="flex items-center justify-between gap-3"><div class="w-11 h-11 rounded-xl flex items-center justify-center" style="background:#DCEFE2"><i data-lucide="timer" style="color:#006B28"></i></div><div class="lang-seg" role="group" aria-label="Language"><button type="button" data-lang="id" data-no-i18n>ID</button><button type="button" data-lang="en" data-no-i18n>EN</button><button type="button" data-lang="ko" data-no-i18n>KR</button></div></div>
+        <div class="flex items-center justify-between gap-3"><div class="w-11 h-11 rounded-xl flex items-center justify-center" style="background:#DCEFE2"><i data-lucide="timer" style="color:#006B28"></i></div><div class="lang-seg" role="group" aria-label="Language"><button type="button" data-lang="id" data-no-i18n>ID</button><button type="button" data-lang="en" data-no-i18n>EN</button><button type="button" data-lang="ko" data-no-i18n>KR</button><button type="button" data-lang="zh" data-no-i18n title="中文" lang="zh-CN">CN</button><button type="button" data-lang="vi" data-no-i18n title="Tiếng Việt" lang="vi">VN</button></div></div>
         <h1 class="h1 mt-5">Masuk ke akun Anda</h1>
         <p class="muted mt-1">Gunakan kredensial portal internal IE untuk otentikasi.</p>
         <div class="mt-5 flex gap-3 p-3.5 rounded-xl text-[13px]" style="background:#FEF9C3;border:1px solid #FDE68A;color:#713F12">
@@ -143,8 +143,8 @@
           <span class="muted inline hide-sm" id="crumb-plant">Smart IE</span><span class="muted inline hide-sm">/</span>
           <span class="font-semibold text-[16px] truncate" id="crumb-section">Dashboard</span>
         </nav>
-        <div class="ml-auto flex items-center gap-2">
-          <div class="lang-seg lang-seg-sm" role="group" aria-label="Language"><button type="button" data-lang="id" data-no-i18n>ID</button><button type="button" data-lang="en" data-no-i18n>EN</button><button type="button" data-lang="ko" data-no-i18n>KR</button></div>
+        <div class="ml-auto flex items-center gap-2 shrink-0">
+          <div class="lang-seg lang-seg-sm" role="group" aria-label="Language"><button type="button" data-lang="id" data-no-i18n>ID</button><button type="button" data-lang="en" data-no-i18n>EN</button><button type="button" data-lang="ko" data-no-i18n>KR</button><button type="button" data-lang="zh" data-no-i18n title="中文" lang="zh-CN">CN</button><button type="button" data-lang="vi" data-no-i18n title="Tiếng Việt" lang="vi">VN</button></div>
           <span class="pill hide-sm" id="sync-pill" title="Status sinkronisasi"><i data-lucide="cloud" class="i-sm" style="color:#006B28"></i><span id="sync-text">Tersinkron</span></span>
           <div class="relative">
             <button class="btn btn-ghost btn-icon relative" onclick="window.toggleNotif()" aria-label="Notifikasi bottleneck" id="btn-notif" style="display:none"><i data-lucide="bell"></i><span id="notif-dot" class="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#DC2626] border-2 border-white hidden"></span></button>

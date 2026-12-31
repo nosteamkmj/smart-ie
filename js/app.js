@@ -1207,10 +1207,11 @@ window.refreshData = function (quiet) {
     return;
   }
   window.setSync(1);
-  var WEB = window.SMARTIE_WEB, n0 = WEB ? WEB.nTulis : 0;
+  var WEB = window.SMARTIE_WEB, n0 = WEB ? WEB.nTulis : 0, tKirim = Date.now();
   window.callServer('getInitialData', window.appState.token, WEB ? WEB.punya() : undefined).then(function (res) {
     window.setSync(-1);
     if (!res || !res.success) throw new Error((res && res.message) || 'Gagal memuat data');
+    window.sandiCek(res.sandi, tKirim);
     if (WEB) { window.webTerapkan(res.data, n0, !!quiet); if (!quiet) window.toast('success', 'Data terbaru dimuat dari Google Sheets.'); return; }
     window.appState.db = window.normalizeDb(res.data);
     window.appState.lastSync = new Date();
@@ -1446,10 +1447,12 @@ window.handleLogin = function (event) {
 };
 
 /** Bahasa default saat login: username tertentu (tim Korea) -> KR, selain itu -> ID. Setelah login tetap bisa diganti. */
-window.KR_DEFAULT_USERS = ["64a7b4609a1f2eac", "979c4cab12e7cf83"];
+window.KR_DEFAULT_USERS = ["64a7b4609a1f2eac", "8e1835d843d989a6", "979c4cab12e7cf83"];
 window.loginDefaultLang = function (user) {
   var un = String((user && user.Username) || (window.$id('login-username') || {}).value || '').trim().toLowerCase();
-  return window.KR_DEFAULT_USERS.indexOf(window.sha256('bahasa|' + un).slice(0, 16)) > -1 ? 'ko' : 'id';
+  if (window.KR_DEFAULT_USERS.indexOf(window.sha256('bahasa|' + un).slice(0, 16)) > -1) return 'ko';
+  var kini = window.getLang ? window.getLang() : 'id';
+  return kini === 'zh' || kini === 'vi' ? kini : 'id';   // CN / VN yang dipilih di halaman login tetap dipakai
 };
 window.loginSuccess = function (user, token, data) {
   var s = window.appState;
@@ -10935,8 +10938,10 @@ window.ctReport = function (lineId, from, to, style) {
       var ct0 = window.robustMean(g.rows.map(function (r) { return r.Durasi_Detik; }));
       var ct = ct0 > 0 ? Math.max(1, Math.round(ct0)) : 0;   // CT angka bulat
       var note = '';
-      g.rows.forEach(function (r) { if (r.Catatan && (r.Tanggal + r.Dibuat_Pada) >= (latest.Tanggal + latest.Dibuat_Pada)) note = r.Catatan; });
-      if (!note) g.rows.forEach(function (r) { if (r.Catatan) note = r.Catatan; });
+      // CT hasil salinan dari style lain: keterangan dikosongkan, diisi sendiri oleh staf IE (asal salinan tetap terlihat di Bank Data)
+      var ketAsli = function (r) { return r.Catatan && !/^Salinan dari style /.test(r.Catatan); };
+      g.rows.forEach(function (r) { if (ketAsli(r) && (r.Tanggal + r.Dibuat_Pada) >= (latest.Tanggal + latest.Dibuat_Pada)) note = r.Catatan; });
+      if (!note) g.rows.forEach(function (r) { if (ketAsli(r)) note = r.Catatan; });
       rows.push({
         key: p.Process_ID + '|' + g.key, p: p, sub: p.Sub_Komponen || '', posisi: latest.Posisi || '', operator: latest.Nama_Operator || '', operator2: latest.Nama_Operator_2 || '', grp: latest.Nama_Operator_2 ? 2 : 1,
         mesin: window.resolveMesin(latest.Tipe_Mesin, p.Tipe_Mesin), ct: ct, pot: ct ? avail / ct : null, n: g.rows.length,
@@ -11100,7 +11105,7 @@ window.ctReport = function (lineId, from, to, style) {
     r.low5 = !!(lowIds[unitOf(r)] && r.ct);
     if (r.mark === 'g' && !helpBal) r.mark = '';
     var nt = meta.notes[r.key];
-    r.ket = nt && nt.text !== undefined ? nt.text : r.note;
+    r.ket = nt && nt.text !== undefined ? String(nt.text).replace(/^Salinan dari style .+? \(tgl asli [^)]*\)( - )?/, '') : r.note;
   });
   var obsTop = Object.keys(observers).sort(function (a, b) { return observers[b] - observers[a]; })[0];
   dates.sort();
@@ -11136,6 +11141,7 @@ window.addEventListener('resize', function () {
   window._fitT = setTimeout(function () { window.fitSheet('rp-sheet'); window.fitSheet('lyr-sheet'); }, 150);
 });
 
+window.ctrLebar = function (a) { var t = a.reduce(function (x, y) { return x + y; }, 0); return a.map(function (x) { return (x / t * 100).toFixed(3) + '%'; }); };
 window.ctReportHtml = function (R, opt) {
   opt = opt || {};
   var E = window.esc, f1 = window.fmt1, r0 = function (v) { return v == null || isNaN(v) ? '-' : String(Math.round(v)); };
@@ -11198,6 +11204,7 @@ window.ctReportHtml = function (R, opt) {
       (potB ? '<b style="width:' + pct.toFixed(1) + '%;background:' + (r.mark === 'y' ? '#DC2626' : '#00B0F0') + '"></b><em style="left:' + (pct > 84 ? 'calc(' + pct.toFixed(1) + '% - 24px)' : 'calc(' + pct.toFixed(1) + '% + 3px)') + '">' + r0(potB) + '</em>' : '') + '</div>';
     var graphCell = r.gFirst ? '<td class="ctr-graph"' + (r.gSpan > 1 ? ' rowspan="' + r.gSpan + '"' : '') + (r.fam ? ' title="Gabungan sisi A + B + AB: min(A, B) + AB"' : '') + '>' + bar + '</td>' : '';
     var kebCell = r.first ? '<td class="c tnum"' + (r.span > 1 ? ' rowspan="' + r.span + '"' : '') + cellBg + '>' + (r.keb == null ? '-' : f1(r.keb)) + '</td><td class="c tnum"' + (r.span > 1 ? ' rowspan="' + r.span + '"' : '') + cellBg + '>' + (r.kebPot == null ? '-' : f1(r.kebPot)) + '</td>' : '';
+    var mesinCell = '<td class="ctr-msn"' + cellBg + '>' + E(r.mesin || '-') + '</td>';
     var ketCell = edit ?
       '<td class="ctr-edit"><input class="ctr-in" value="' + E(r.ket || '') + '" data-key="' + E(r.key) + '" oninput="window.rpNoteSet(this.getAttribute(\'data-key\'),\'text\',this.value)" placeholder="Keterangan">' +
         '<select class="ctr-in" data-key="' + E(r.key) + '" onchange="window.rpNoteSet(this.getAttribute(\'data-key\'),\'mark\',this.value)">' +
@@ -11214,19 +11221,21 @@ window.ctReportHtml = function (R, opt) {
       '<td class="c"' + cellBg + '>' + E((window.opLabelOf(r.operator, r.operator2) || '-').toUpperCase()) + '</td>' +
       '<td class="c tnum b"' + cellBg + '>' + (r.ct ? r0(r.ct) : '-') + (r.low5 && !opt.print ? '<span class="ctr-low" title="Termasuk 5 CT terendah - kandidat bantu balancing"></span>' : '') + '</td>' +
       '<td class="c tnum"' + cellBg + '>' + (r.pot ? r0(r.pot) : '-') + '</td>' +
-      kebCell +
+      kebCell + mesinCell +
       graphCell +
       ketCell + '</tr>';
   }).join('');
   var scale = '<div class="ctr-scale">' + [0, 0.2, 0.4, 0.6, 0.8, 1].map(function (q) { return '<span style="left:' + (q * 100) + '%">' + Math.round(q * scaleMax) + '</span>'; }).join('') + '</div>';
+  // lebar kolom dalam persen: ikut mengecil bersama di layar sempit
+  var W = window.ctrLebar(opt.print ? [44, 50, 30, 172, 56, 126, 48, 54, 62, 62, 88, 134, 136] : edit ? [44, 50, 30, 299, 56, 140, 48, 54, 62, 62, 100, 200, 245] : [44, 50, 30, 339, 56, 140, 48, 54, 62, 62, 100, 200, 205]);
   var table =
     '<table class="ctr-tbl"><thead><tr>' +
-      '<th style="width:44px">SUB KOMPONEN</th><th style="width:50px">POT KOMPONEN (pcs)</th><th style="width:30px">NO</th><th>NAMA PROSES</th><th style="width:56px">POSISI</th><th style="width:140px">NAMA OPERATOR</th>' +
-      '<th style="width:48px">CT (detik)</th><th style="width:54px">POTENSI (pcs)</th><th style="width:62px" title="Target / Jam dibagi potensi 100% (tanpa allowance) tiap proses">KEBUTUHAN OPT (100%)</th><th style="width:62px" title="Potensial line dibagi potensi proses">KEBUTUHAN OPT (POT)</th>' +
-      '<th style="width:' + (opt.print ? 150 : 200) + 'px">GRAFIK LINE BALANCING' + scale + '</th><th style="width:' + (edit ? 260 : (opt.print ? 150 : 220)) + 'px">KETERANGAN</th>' +
-    '</tr></thead><tbody>' + (body || '<tr><td colspan="12" class="c" style="padding:24px">Belum ada data CT yang diambil untuk style ini. Proses muncul di laporan setelah CT-nya diambil di Observasi CT.</td></tr>') + '</tbody>' +
+      '<th style="width:' + W[0] + '">SUB KOMPONEN</th><th style="width:' + W[1] + '">POT KOMPONEN (pcs)</th><th style="width:' + W[2] + '">NO</th><th style="width:' + W[3] + '">NAMA PROSES</th><th style="width:' + W[4] + '">POSISI</th><th style="width:' + W[5] + '">NAMA OPERATOR</th>' +
+      '<th style="width:' + W[6] + '">CT (detik)</th><th style="width:' + W[7] + '">POTENSI (pcs)</th><th style="width:' + W[8] + '" title="Target / Jam dibagi potensi 100% (tanpa allowance) tiap proses">KEBUTUHAN OPT (100%)</th><th style="width:' + W[9] + '" title="Potensial line dibagi potensi proses">KEBUTUHAN OPT (POT)</th>' +
+      '<th style="width:' + W[10] + '">JENIS MESIN</th><th style="width:' + W[11] + '">GRAFIK LINE BALANCING' + scale + '</th><th style="width:' + W[12] + '">KETERANGAN</th>' +
+    '</tr></thead><tbody>' + (body || '<tr><td colspan="13" class="c" style="padding:24px">Belum ada data CT yang diambil untuk style ini. Proses muncul di laporan setelah CT-nya diambil di Observasi CT.</td></tr>') + '</tbody>' +
     '<tfoot><tr><td colspan="5" class="c b">TOTAL</td><td class="c b">' + R.nOpr + '</td><td class="c b tnum">' + (R.totalCT ? r0(R.totalCT) : '-') + '</td>' +
-      '<td class="c b tnum">' + (R.potensial ? r0(R.potensial) : '-') + '</td><td class="c b tnum">' + (R.kebTotal ? r0(R.kebTotal) : '-') + '</td><td class="c b tnum">' + (R.kebPotTotal ? r0(R.kebPotTotal) : '-') + '</td>' +
+      '<td class="c b tnum">' + (R.potensial ? r0(R.potensial) : '-') + '</td><td class="c b tnum">' + (R.kebTotal ? r0(R.kebTotal) : '-') + '</td><td class="c b tnum">' + (R.kebPotTotal ? r0(R.kebPotTotal) : '-') + '</td><td></td>' +
       '<td class="ctr-legend"><i class="ctr-tgt-l"></i>Target ' + (R.meta.target ? r0(R.meta.target) + ' ' : '- ') + '<i class="ctr-pot-l"></i>Potensial ' + (R.potensial ? r0(R.potensial) : '-') + '</td><td></td></tr></tfoot></table>';
   return '<div class="ctr-title"><img src="' + window.LOGO_SRC + '" alt="Logo Kanindo"><div><div class="t1">PT KANINDO MAKMUR JAYA 1</div><div class="t2">CYCLE TIME REPORT</div></div><div></div></div>' + head + table;
 };
@@ -11595,9 +11604,9 @@ window.exportReportCsv = function () {
     ['Target/Jam', R.meta.target, 'Potensial/Jam', Math.round(R.potensial), 'Aktual/Jam', R.meta.aktual, 'Faktor', R.meta.faktor, 'FOB ($)', R.meta.fob || ''],
     ['Kebutuhan Opt (100%)', Math.round(R.kebTotal), 'Tgl Layout', R.tglLayout, 'Tgl Update', R.tglUpdate, 'IE Name', R.ieName],
     ['Top 3 Bottleneck'].concat(R.top3.map(function (t) { return t.name; })), [],
-    ['Sub Komponen', 'No', 'Nama Proses', 'Position', 'Nama Operator', 'Tipe Mesin', 'CT (detik)', 'Potensi (pcs)', 'Kebutuhan Opt (100%)', 'Kebutuhan Opt (pot)', 'Keterangan']];
-  R.rows.forEach(function (r) { rows.push([r.sub, r.first ? r.no : '', r.name || r.p.Nama_Proses, r.posisi, window.opLabelOf(r.operator, r.operator2), r.mesin, r.ct ? Math.round(r.ct * 10) / 10 : '', r.pot ? Math.round(r.pot) : '', r.first && r.keb != null ? Math.round(r.keb * 10) / 10 : '', r.first && r.kebPot != null ? Math.round(r.kebPot * 10) / 10 : '', r.ket || '']); });
-  rows.push(['TOTAL', '', '', R.nOpr, R.nOpr, '', Math.round(R.totalCT * 10) / 10, Math.round(R.potensial), Math.round(R.kebTotal * 10) / 10, Math.round(R.kebPotTotal * 10) / 10, '']);
+    ['Sub Komponen', 'No', 'Nama Proses', 'Position', 'Nama Operator', 'CT (detik)', 'Potensi (pcs)', 'Kebutuhan Opt (100%)', 'Kebutuhan Opt (pot)', 'Jenis Mesin', 'Keterangan']];
+  R.rows.forEach(function (r) { rows.push([r.sub, r.first ? r.no : '', r.name || r.p.Nama_Proses, r.posisi, window.opLabelOf(r.operator, r.operator2), r.ct ? Math.round(r.ct * 10) / 10 : '', r.pot ? Math.round(r.pot) : '', r.first && r.keb != null ? Math.round(r.keb * 10) / 10 : '', r.first && r.kebPot != null ? Math.round(r.kebPot * 10) / 10 : '', r.mesin, r.ket || '']); });
+  rows.push(['TOTAL', '', '', R.nOpr, R.nOpr, Math.round(R.totalCT * 10) / 10, Math.round(R.potensial), Math.round(R.kebTotal * 10) / 10, Math.round(R.kebPotTotal * 10) / 10, '', '']);
   window.downloadCsv('cycle_time_report_' + R.line.Line_ID + '_' + (R.style || 'ALL').replace(/[^A-Za-z0-9]+/g, '_') + '_' + window.reportStampDate(R) + '.csv', rows);
 };
 
@@ -11672,10 +11681,11 @@ window.xlAddCtSheet = function (wb, R, styleImg, logoImg, paper) {
     pageSetup: { paperSize: paper || 1, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true,
       margins: { left: 0.25, right: 0.25, top: 0.35, bottom: 0.35, header: 0.2, footer: 0.2 } }
   });
-  var NG = 20, G0 = R.sup ? 11 : 12, GL = G0 + NG, KET = GL + 1;   // nomor kolom LOGIS; fisik digeser +1 mulai kolom 2 (kolom POT KOMPONEN)
+  var NG = 20, MS = R.sup ? 11 : 12, NP = R.sup ? 5 : 4, G0 = MS + 1, GL = G0 + NG, KET = GL + 1;   // nomor kolom LOGIS; fisik digeser +1 mulai kolom 2 (kolom POT KOMPONEN)
   var PK = 2, M = function (c) { return c >= PK ? c + 1 : c; };
   var widths = [5.5, 7, 5, 12, 18, 30, 8.5, 13, 7.5, 8.5, 9.5];
   if (!R.sup) widths.push(9.5);
+  widths.push(17);   // MS = Jenis Mesin; NP = kolom terakhir Nama Proses
   for (var g = 0; g < NG; g++) widths.push(1.9);
   widths.push(4.5, 38);
   ws.columns = widths.map(function (w) { return { width: w }; });
@@ -11771,7 +11781,7 @@ window.xlAddCtSheet = function (wb, R, styleImg, logoImg, paper) {
   ws.mergeCells(T, PK, T + 1, PK);
   for (var tq = 0; tq < 2; tq++) putP(T + tq, PK, null, TH);
   putP(T, PK, R.sup ? 'POT DEPT (pcs)' : 'POT KOMPONEN (pcs)', TH);
-  [[1, 1, R.sup ? 'DEPARTEMEN' : 'SUB KOMPONEN'], [2, 2, 'NO'], [3, 4, R.sup ? 'NAMA PROSES SUPPLY' : 'NAMA PROSES'], [5, 5, R.sup ? 'CT REF PRE-PROD' : 'POSISI'], [6, 7, R.sup ? 'TIPE MESIN' : 'NAMA OPERATOR'], [8, 8, 'CT (detik)'], [9, 9, 'POTENSI (pcs)'], [10, 10, R.sup ? 'KEBUTUHAN OPT' : 'KEBUTUHAN OPT (100%)']].concat(R.sup ? [] : [[11, 11, 'KEBUTUHAN OPT (POT)']], [[KET, KET, 'KETERANGAN']]).forEach(function (h) {
+  [[1, 1, R.sup ? 'DEPARTEMEN' : 'SUB KOMPONEN'], [2, 2, 'NO'], [3, NP, R.sup ? 'NAMA PROSES SUPPLY' : 'NAMA PROSES']].concat(R.sup ? [] : [[5, 5, 'POSISI']], [[6, 7, R.sup ? 'CT REF PRE-PROD' : 'NAMA OPERATOR'], [8, 8, 'CT (detik)'], [9, 9, 'POTENSI (pcs)'], [10, 10, R.sup ? 'KEBUTUHAN OPT' : 'KEBUTUHAN OPT (100%)']]).concat(R.sup ? [] : [[11, 11, 'KEBUTUHAN OPT (POT)']], [[MS, MS, 'JENIS MESIN'], [KET, KET, 'KETERANGAN']]).forEach(function (h) {
     merge(T, h[0], T + 1, h[1]); boxRange(T, h[0], T + 1, h[1], TH); put(T, h[0], h[2], TH);
   });
   merge(T, G0, T, GL); boxRange(T, G0, T, GL, TH); put(T, G0, 'GRAFIK LINE BALANCING', TH);
@@ -11826,12 +11836,12 @@ window.xlAddCtSheet = function (wb, R, styleImg, logoImg, paper) {
       putP(row, PK, spx ? Math.round(spx) : '-', { fill: window.subColor(r.sub), bold: true, size: 9, h: 'center' });
     }
     put(row, 2, r.first ? r.no : null, o({ h: 'center' }));
-    merge(row, 3, row, 4); boxRange(row, 3, row, 4, o());
+    merge(row, 3, row, NP); boxRange(row, 3, row, NP, o());
     var nm = r.name || window.properName(r.p.Nama_Proses);
     put(row, 3, r.parts ? { richText: [{ text: nm + ' ', font: { name: FONT, size: 8 } }, { text: '(1 operator ' + r.parts.length + ' mesin)', font: { name: FONT, size: 8, bold: true, color: { argb: 'FFDC2626' } } }] } : nm, o({ wrap: false }));
-    put(row, 5, r.posisi || '-', o({ h: 'center' }));
+    if (!R.sup) put(row, 5, r.posisi || '-', o({ h: 'center' }));
     merge(row, 6, row, 7); boxRange(row, 6, row, 7, o());
-    put(row, 6, R.sup ? r.mesin || '-' : (window.opLabelOf(r.operator, r.operator2) || '-').toUpperCase(), o({ h: 'center' }));
+    put(row, 6, R.sup ? r.posisi || '-' : (window.opLabelOf(r.operator, r.operator2) || '-').toUpperCase(), o({ h: 'center' }));
     put(row, 8, r.ct ? Math.round(r.ct) : '-', o({ h: 'center', bold: true }));
     put(row, 9, r.pot ? Math.round(r.pot) : '-', o({ h: 'center' }));
     var span = r.span > 1 ? r.span : 1;
@@ -11871,6 +11881,9 @@ window.xlAddCtSheet = function (wb, R, styleImg, logoImg, paper) {
         }
       }
     }
+    var msn = String(r.mesin || '-');
+    put(row, MS, msn, o({ h: 'center', size: 7 }));
+    ws.getRow(row).height = Math.max(ws.getRow(row).height || 18, Math.ceil(msn.length / 17) * 9 + 3);
     put(row, KET, r.ket || '', o({ size: 7.5 }));
   });
 
@@ -11883,6 +11896,7 @@ window.xlAddCtSheet = function (wb, R, styleImg, logoImg, paper) {
   put(F, 8, R.totalCT ? Math.round(R.totalCT) : '-', TF); put(F, 9, R.potensial ? Math.round(R.potensial) : '-', TF);
   put(F, 10, R.kebTotal ? Math.round(R.kebTotal) : '-', TF);
   if (!R.sup) put(F, 11, R.kebPotTotal ? Math.round(R.kebPotTotal) : '-', TF);
+  put(F, MS, null, TF);
   merge(F, G0, F, GL); boxRange(F, G0, F, GL, { fill: '#F2F2F2' });
   put(F, G0, rt([['- - ', 1, '#DC2626'], ['Target ' + (R.meta.target ? r0(R.meta.target) : '-') + '   ', 1], ['- - ', 1, '#16A34A'], ['Potensial ' + (R.potensial ? r0(R.potensial) : '-') + '   ', 1]].concat(R.sup ? [] : [['- - ', 1, '#7030A0'], ['Aktual ' + (R.meta.aktual ? r0(R.meta.aktual) : '-'), 1]])), { fill: '#F2F2F2', size: 7.5, wrap: false });
   put(F, KET, null, { fill: '#F2F2F2' });
@@ -15351,6 +15365,7 @@ window.webMasuk = function (username, password, fail, btn) {
       try { (window.$id('login-remember').checked ? localStorage : sessionStorage).setItem(window.APP.sessKey, JSON.stringify(raw)); } catch (e) {}
       window.$id('login-password').value = '';
       window.webBuka(raw).then(function () { if (s.isAuth && s.token === res.token) window.callServer('catatLogin', res.token).catch(function () {}); });
+      window.sandiCek(res.sandi, 0, password);
       window.toast('success', 'Selamat datang, ' + res.user.Nama_Lengkap + '.');
     });
   }).catch(function (err) { pulih(); window.showLoginError('Koneksi ke server gagal: ' + ((err && err.message) || err)); });
@@ -15371,7 +15386,7 @@ window.webBuka = function (raw) {
     s.db = window.normalizeDb(snap || {});
     window.enterApp();
     window.setSync(1);
-    var n0 = WEB.nTulis;
+    var n0 = WEB.nTulis, tKirim = Date.now();
     return window.callServer('checkSession', raw.token, WEB.punya()).then(function (res) {
       window.setSync(-1);
       if (!res || !res.success) {
@@ -15383,6 +15398,7 @@ window.webBuka = function (raw) {
       if (res.data && res.data.settings) s.settings = res.data.settings;   // daftar Owner / Super Admin berlaku bersama role
       window.webTerapkan(res.data, n0, !!snap);
       window.applyNavAccess();
+      window.sandiCek(res.sandi, tKirim);
     }, function (err) {
       window.setSync(-1);
       window.toast('warn', 'Tidak dapat menghubungi server, menampilkan data cache. ' + ((err && err.message) || err));
@@ -15390,6 +15406,108 @@ window.webBuka = function (raw) {
     });
   });
 };
+/* ---------- Ganti kata sandi wajib (mulai 2027, lalu tiap 3 bulan) ----------
+ * Server yang memutuskan (balasan masuk / checkSession / getInitialData berisi `sandi`). Popup tidak bisa ditutup sebelum
+ * kata sandi diganti, kecuali server sedang tidak bisa dihubungi. */
+window.sandiW = { beres: 0, hari: '', pw: '', rid: '', kunci: '', jaga: null };
+window.sandiCek = function (info, tKirim, pw) {
+  var W = window.sandiW, s = window.appState;
+  W.hari = window.todayStr();
+  if (!info || !s.isAuth && !pw || (tKirim && tKirim < W.beres)) return;   // balasan yang dikirim sebelum kata sandi diganti diabaikan
+  if (window.$id('sandi-wajib')) return;
+  var so = window.supState && window.supState.obs;
+  if ((s.sw && s.sw.running) || (so && so.running)) { clearTimeout(W.tunda); W.tunda = setTimeout(function () { if (s.isAuth) window.sandiCek(info, tKirim, pw); }, 10000); return; }   // stopwatch berjalan: tunggu berhenti
+  window.sandiBuka(info, pw);
+};
+window.sandiBuka = function (info, pw) {
+  var W = window.sandiW, s = window.appState, E = window.esc, u = s.currentUser || {};
+  W.pw = pw || ''; W.masuk = !!s.isAuth;
+  var teks = { awal: 'Mulai 2027 semua pengguna wajib membuat kata sandi baru, lalu menggantinya setiap 3 bulan.', berkala: 'Kata sandi ini sudah dipakai 3 bulan. Buat kata sandi baru untuk melanjutkan.', admin: 'Kata sandi ini dibuat oleh Admin. Buat kata sandi baru milik Anda sendiri.' }[info.sebab] || '';
+  var isi = function (id, label, ac) { return '<div class="field mt-3"><label for="' + id + '" class="req">' + label + '</label><input id="' + id + '" type="password" class="input" autocomplete="' + ac + '" maxlength="100"></div>'; };
+  var d = document.createElement('div');
+  d.id = 'sandi-wajib'; d.className = 'overlay'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'sj-judul');
+  d.innerHTML = '<div class="modal" style="max-width:440px"><div class="modal-head"><div class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#DCEFE2]"><i data-lucide="key-round" class="text-[#006B28]"></i></div>' +
+    '<div class="flex-1 min-w-0"><h2 class="h2" id="sj-judul">Ganti kata sandi</h2><p class="text-[13px] muted truncate" id="sj-akun" data-no-i18n></p></div></div>' +
+    '<form class="modal-body" onsubmit="window.sandiSimpan(event)" novalidate><p class="text-[14px]">' + E(teks) + '</p>' +
+    '<input type="text" autocomplete="username" id="sj-user" class="hidden" tabindex="-1" aria-hidden="true" readonly>' +
+    '<div id="sj-lama-box" class="' + (W.pw ? 'hidden' : '') + '">' + isi('sj-lama', 'Kata sandi lama', 'current-password') + '<p class="text-[12.5px] muted mt-1">Lupa kata sandi lama? Hubungi Admin IE.</p></div>' +
+    isi('sj-baru', 'Kata sandi baru', 'new-password') + '<p class="text-[12.5px] muted mt-1">Minimal 6 karakter dan tidak boleh sama dengan kata sandi sebelumnya.</p>' +
+    isi('sj-ulang', 'Ulangi kata sandi baru', 'new-password') +
+    '<label class="flex items-center gap-2 mt-3 text-[13.5px]" style="min-height:40px"><input type="checkbox" id="sj-lihat" onchange="window.sandiLihat(this.checked)"><span>Tampilkan kata sandi</span></label>' +
+    '<div id="sj-alert" class="form-alert hidden mt-2" role="alert"></div>' +
+    '<button type="submit" id="sj-ok" class="btn btn-primary w-full mt-4">Simpan kata sandi baru</button>' +
+    '<button type="button" id="sj-nanti" class="btn btn-soft w-full mt-2 hidden" onclick="window.sandiTutup()">Lanjutkan dulu, ganti nanti</button>' +
+    '<button type="button" class="btn btn-ghost w-full mt-2" onclick="window.sandiKeluar()">Keluar</button></form></div>';
+  document.body.appendChild(d);
+  var akun = function () { var x = s.currentUser || u; window.$id('sj-akun').textContent = [x.Nama_Lengkap, x.Username].filter(Boolean).join(' (') + (x.Nama_Lengkap && x.Username ? ')' : ''); window.$id('sj-user').value = x.Username || ''; };
+  akun(); window.icons();
+  setTimeout(function () { var f = window.$id(W.pw ? 'sj-baru' : 'sj-lama'); if (f) f.focus(); }, 30);
+  clearInterval(W.jaga);
+  W.jaga = setInterval(function () {
+    var x = window.$id('sandi-wajib'); if (!x) { clearInterval(W.jaga); return; }
+    if (x.hidden) { if (!s.isAuth) window.sandiTutup(); else if (!window.$id('modal-root').innerHTML) x.hidden = false; }   // batal keluar: tampil lagi
+    else if (s.isAuth && !window.$id('sj-akun').textContent) akun();
+    else if (!s.isAuth && W.masuk) window.sandiTutup();   // sesi berakhir
+    if (s.isAuth) W.masuk = true;
+  }, 400);
+};
+window.sandiTutup = function () { var x = window.$id('sandi-wajib'); if (x) x.remove(); clearInterval(window.sandiW.jaga); window.sandiW.pw = ''; };
+window.sandiKeluar = function () { window.sandiW.pw = ''; window.$id('sandi-wajib').hidden = true; window.handleLogout(); };
+window.sandiLihat = function (on) { ['sj-lama', 'sj-baru', 'sj-ulang'].forEach(function (i) { window.$id(i).type = on ? 'text' : 'password'; }); };
+window.sandiSimpan = function (ev) {
+  ev.preventDefault();
+  var W = window.sandiW, v = function (i) { return window.$id(i).value; }, al = window.$id('sj-alert'), ok = window.$id('sj-ok');
+  var err = function (m, f) { al.textContent = m; al.classList.remove('hidden'); if (f) window.$id(f).focus(); };
+  if (ok.disabled) return;
+  var lama = W.pw || v('sj-lama'), baru = v('sj-baru');
+  if (!lama) return err('Lengkapi semua kolom kata sandi.', 'sj-lama');
+  if (!baru) return err('Lengkapi semua kolom kata sandi.', 'sj-baru');
+  if (baru.length < 6) return err('Kata sandi baru minimal 6 karakter.', 'sj-baru');
+  if (baru === lama) return err('Kata sandi baru tidak boleh sama dengan kata sandi sebelumnya.', 'sj-baru');
+  if (baru !== v('sj-ulang')) return err('Konfirmasi kata sandi tidak sama.', 'sj-ulang');
+  al.classList.add('hidden'); window.$id('sj-nanti').classList.add('hidden'); ok.disabled = true; ok.textContent = 'Menyimpan...';
+  var pulih = function () { ok.disabled = false; ok.textContent = 'Simpan kata sandi baru'; };
+  if (W.kunci !== lama + '\n' + baru) { W.kunci = lama + '\n' + baru; W.rid = 'GS' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }   // kiriman ulang karena sinyal putus tidak diproses dua kali
+  if (window.SMARTIE_WEB) window.SMARTIE_WEB.ridBerikut = W.rid;
+  window.callServer('changePassword', window.appState.token, lama, baru).then(function (res) {
+    if (!window.$id('sandi-wajib')) return;
+    pulih();
+    if (!res || !res.success) {
+      var m = String((res && res.message) || '');
+      if (/SESSION_EXPIRED/.test(m)) { window.sandiTutup(); window.sessionExpired(); return; }
+      if (/^Kata sandi lama salah/.test(m)) { W.pw = ''; window.$id('sj-lama-box').classList.remove('hidden'); return err(m, 'sj-lama'); }
+      return err(m || 'Server belum bisa dihubungi. Kata sandi belum diganti.', 'sj-baru');
+    }
+    W.beres = Date.now(); W.kunci = ''; W.rid = '';
+    window.sandiTutup();
+    window.toast('success', 'Kata sandi berhasil diganti.');
+  }).catch(function () {
+    if (!window.$id('sandi-wajib')) return;
+    pulih(); err('Server belum bisa dihubungi. Kata sandi belum diganti.');
+    window.$id('sj-nanti').classList.remove('hidden');   // jangan mengunci pekerjaan di line saat server / sinyal mati; diminta lagi saat server menjawab
+  });
+};
+/* Selama popup tampil, keyboard hanya untuk popup (pintasan stopwatch, pencarian, dan Esc tidak jalan) */
+window.addEventListener('keydown', function (e) {
+  var d = window.$id('sandi-wajib'); if (!d || d.hidden) return;
+  if (e.key === 'Tab' && !d.contains(e.target)) { e.preventDefault(); window.$id(window.$id('sj-lama').offsetParent ? 'sj-lama' : 'sj-baru').focus(); return; }
+  if (!d.contains(e.target) || e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && /^k$/i.test(e.key))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (e.key !== 'Tab') return;
+  var f = Array.prototype.filter.call(d.querySelectorAll('input, button'), function (x) { return x.offsetParent && !x.disabled && x.tabIndex > -1; });
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+}, true);
+document.addEventListener('focusin', function (e) { var d = window.$id('sandi-wajib'); if (d && !d.hidden && !d.contains(e.target)) { var f = window.$id(window.sandiW.pw ? 'sj-baru' : 'sj-lama'); if (f) f.focus(); } });
+/* Aplikasi dibiarkan terbuka berhari-hari: hari berganti -> cocokkan dengan server sekali */
+window.sandiHari = function () {
+  var W = window.sandiW, s = window.appState;
+  if (document.hidden || !window.isGAS || !s.isAuth || !W.hari || W.hari === window.todayStr() || navigator.onLine === false) return;
+  if ((s.sw && s.sw.running) || window.$id('sandi-wajib')) return;
+  window.refreshData(true);
+};
+document.addEventListener('visibilitychange', window.sandiHari);
+setInterval(window.sandiHari, 1800000);
+
 window.bootApp = function () {
   window.applyLogo();
   if (window.$id('login-mode-text')) window.$id('login-mode-text').textContent = window.isGAS ? 'Tersambung ke server Smart IE' : '';
@@ -22464,19 +22582,21 @@ window.supCtReportHtml = function (R, opt) {
       '<td class="c tnum b"' + cellBg + '>' + (r.ct ? r0(r.ct) : '-') + (r.low5 && !opt.print ? '<span class="ctr-low" title="Termasuk 5 CT terendah - kandidat bantu balancing"></span>' : '') + '</td>' +
       '<td class="c tnum"' + cellBg + '>' + (r.pot ? r0(r.pot) : '-') + '</td>' +
       '<td class="c tnum"' + cellBg + '>' + (r.keb == null ? '-' : f1(r.keb)) + '</td>' +
+      '<td class="ctr-msn"' + cellBg + '>' + E(r.mesin || '-') + '</td>' +
       '<td class="ctr-graph">' + bar + '</td>' +
       ketCell + '</tr>';
   }).join('');
 
   var scale = '<div class="ctr-scale">' + [0, 0.2, 0.4, 0.6, 0.8, 1].map(function (q) { return '<span style="left:' + (q * 100) + '%">' + Math.round(q * scaleMax) + '</span>'; }).join('') + '</div>';
+  var W = window.ctrLebar(opt.print ? [62, 30, 264, 120, 52, 56, 62, 96, 170, 150] : edit ? [62, 30, 430, 120, 52, 56, 62, 118, 200, 260] : [62, 30, 470, 120, 52, 56, 62, 118, 200, 220]);
   var table =
     '<table class="ctr-tbl"><thead><tr>' +
-      '<th style="width:62px">POT DEPARTEMEN (pcs)</th><th style="width:30px">NO</th><th>NAMA PROSES SUPPLY</th><th style="width:120px">DEPARTEMEN</th>' +
-      '<th style="width:52px">CT (detik)</th><th style="width:56px">POTENSI (pcs)</th><th style="width:62px">KEBUTUHAN OPT</th>' +
-      '<th style="width:' + 200 + 'px">GRAFIK LINE BALANCING' + scale + '</th><th style="width:' + (edit ? 260 : (opt.print ? 150 : 220)) + 'px">KETERANGAN</th>' +
-    '</tr></thead><tbody>' + (body || '<tr><td colspan="9" class="c" style="padding:24px">Belum ada data CT Supply untuk style ini. Proses tampil di laporan setelah diambil di Observasi CT Supply (dapat dilengkapi oleh beberapa observer lintas departemen).</td></tr>') + '</tbody>' +
+      '<th style="width:' + W[0] + '">POT DEPARTEMEN (pcs)</th><th style="width:' + W[1] + '">NO</th><th style="width:' + W[2] + '">NAMA PROSES SUPPLY</th><th style="width:' + W[3] + '">DEPARTEMEN</th>' +
+      '<th style="width:' + W[4] + '">CT (detik)</th><th style="width:' + W[5] + '">POTENSI (pcs)</th><th style="width:' + W[6] + '">KEBUTUHAN OPT</th><th style="width:' + W[7] + '">JENIS MESIN</th>' +
+      '<th style="width:' + W[8] + '">GRAFIK LINE BALANCING' + scale + '</th><th style="width:' + W[9] + '">KETERANGAN</th>' +
+    '</tr></thead><tbody>' + (body || '<tr><td colspan="10" class="c" style="padding:24px">Belum ada data CT Supply untuk style ini. Proses tampil di laporan setelah diambil di Observasi CT Supply (dapat dilengkapi oleh beberapa observer lintas departemen).</td></tr>') + '</tbody>' +
     '<tfoot><tr><td colspan="4" class="c b">TOTAL</td><td class="c b tnum">' + (R.totalCT ? r0(R.totalCT) : '-') + '</td>' +
-      '<td class="c b tnum">' + (R.potensial ? r0(R.potensial) : '-') + '</td><td class="c b tnum">' + (R.kebTotal ? r0(R.kebTotal) : '-') + '</td>' +
+      '<td class="c b tnum">' + (R.potensial ? r0(R.potensial) : '-') + '</td><td class="c b tnum">' + (R.kebTotal ? r0(R.kebTotal) : '-') + '</td><td></td>' +
       '<td class="ctr-legend"><i class="ctr-tgt-l"></i>Target ' + (R.meta.target ? r0(R.meta.target) + ' ' : '- ') + '<i class="ctr-pot-l"></i>Potensial ' + (R.potensial ? r0(R.potensial) : '-') + '</td><td></td></tr></tfoot></table>';
 
   return '<div class="ctr-title"><img src="' + window.LOGO_SRC + '" alt="Logo Kanindo"><div><div class="t1">PT KANINDO MAKMUR JAYA 1</div><div class="t2">CYCLE TIME REPORT SUPPLY</div></div><div></div></div>' + head + table;
@@ -22656,10 +22776,10 @@ window.supExportReportCsv = function () {
   var R = window.supState.lastRep || window.supBuildReportData();
   if (!R || !R.rows.length) { window.toast('warn', 'Tidak ada data untuk diexport.'); return; }
   if (!window.supGuard()) return;
-  var out = [['Style', 'Pot_Departemen', 'No', 'Nama_Proses_Supply', 'Departemen', 'Tipe_Mesin', 'Siklus', 'CT_Ref_dtk', 'CT_Aktual_dtk', 'Potensi_Jam', 'Kebutuhan_Opt', 'Bottleneck', 'Keterangan']];
+  var out = [['Style', 'Pot_Departemen', 'No', 'Nama_Proses_Supply', 'Departemen', 'Siklus', 'CT_Ref_dtk', 'CT_Aktual_dtk', 'Potensi_Jam', 'Kebutuhan_Opt', 'Jenis_Mesin', 'Bottleneck', 'Keterangan']];
   R.rows.forEach(function (r) {
     var dp = R.deptPot ? R.deptPot[r.dept] : null;
-    out.push([R.style, dp ? Math.round(dp) : '', r.no, r.name, r.dept, r.mesin, r.n, r.ctRef, Math.round(r.ct * 10) / 10, Math.round(r.pot), r.keb ? Math.round(r.keb * 10) / 10 : '', r.bnRank ? 'BN #' + r.bnRank : '', r.ket || '']);
+    out.push([R.style, dp ? Math.round(dp) : '', r.no, r.name, r.dept, r.n, r.ctRef, Math.round(r.ct * 10) / 10, Math.round(r.pot), r.keb ? Math.round(r.keb * 10) / 10 : '', r.mesin, r.bnRank ? 'BN #' + r.bnRank : '', r.ket || '']);
   });
   window.downloadCsv('ct_report_supply_' + (R.style || 'ALL') + '_' + window.todayStr() + '.csv', out);
 };
@@ -22671,7 +22791,7 @@ window.supExportReportXlsx = function () {
   window.toast('info', 'Menyiapkan Excel CT Report Supply...');
   var imgP = R.style ? window.loadStyleImage(R.style, true).then(function (u) { return window.imgToPngData(u, 400, 300); }, function () { return null; }) : Promise.resolve(null);
   Promise.all([window.loadExcelJS(), imgP, window.imgToPngData(window.LOGO_SRC, 240, 140)]).then(function (res) {
-    // lembar yang sama dengan Excel IE Line: kolom sub komponen = departemen, posisi = CT Ref, operator = tipe mesin
+    // lembar yang sama dengan Excel IE Line: kolom sub komponen = departemen, operator = CT Ref
     var X = Object.assign({}, R, { sup: true, helpBal: true, subPot: R.deptPot, line: { Nama_Line: R.dept || 'Semua Departemen' }, nOpr: '',
       rows: R.rows.map(function (r) { return Object.assign({}, r, { sub: r.dept, first: true, span: 1, gFirst: true, gSpan: 1, gPot: r.pot, posisi: r.ctRef ? String(Math.round(r.ctRef * 10) / 10) : '-' }); }) });
     var wb = new window.ExcelJS.Workbook(); wb.creator = 'Smart IE'; wb.created = new Date();
@@ -29172,6 +29292,20 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "Total Proses per Departemen x J & Persentase": "Total Processes per Department x J & Percentage",
 "Total CT per Departemen x J (dtk) & Persentase": "Total CT per Department x J (sec) & Percentage",
 "CT Ref Proses Tercepat:": "Fastest Process CT Ref:",
+"Bahasa ini belum bisa dimuat. Periksa koneksi lalu coba lagi.": "This language could not be loaded. Check the connection and try again.",
+"Ganti kata sandi": "Change password",
+"Mulai 2027 semua pengguna wajib membuat kata sandi baru, lalu menggantinya setiap 3 bulan.": "From 2027 every user must create a new password, then change it every 3 months.",
+"Kata sandi ini sudah dipakai 3 bulan. Buat kata sandi baru untuk melanjutkan.": "This password has been in use for 3 months. Create a new password to continue.",
+"Kata sandi ini dibuat oleh Admin. Buat kata sandi baru milik Anda sendiri.": "This password was set by an Admin. Create a new password of your own.",
+"Kata sandi lama": "Old password",
+"Ulangi kata sandi baru": "Repeat new password",
+"Minimal 6 karakter dan tidak boleh sama dengan kata sandi sebelumnya.": "At least 6 characters and not the same as your previous passwords.",
+"Lupa kata sandi lama? Hubungi Admin IE.": "Forgot your old password? Contact the IE Admin.",
+"Simpan kata sandi baru": "Save new password",
+"Lanjutkan dulu, ganti nanti": "Continue for now, change later",
+"Kata sandi baru tidak boleh sama dengan kata sandi sebelumnya.": "The new password must not be the same as a previous password.",
+"Server belum bisa dihubungi. Kata sandi belum diganti.": "The server cannot be reached. The password has not been changed.",
+"JENIS MESIN": "MACHINE TYPE",
 "Hapus dari Database": "Delete from Database",
 "Hanya Super Admin yang dapat menghapus.": "Only Super Admin can delete.",
 "Tidak ada style yang perlu dihapus.": "No styles need to be deleted.",
@@ -29209,6 +29343,15 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "Sesi Supply tidak ditemukan.": "Supply session not found.",
 "Minimal 1 siklus harus tersisa (atau hapus sesi sekaligus).": "At least 1 cycle must remain (or delete the whole session).",
 "Anda hanya dapat menghapus sesi Supply milik Anda sendiri.": "You can only delete your own Supply sessions.",
+"\u00b7 semua line \u00b7": "\u00b7 all lines \u00b7",
+"karyawan terbaca \u00b7 Card No:": "employees read \u00b7 Card No:",
+"\u00b7 Jenis Kelamin:": "\u00b7 Gender:",
+"Tidak ada data untuk diunduh.": "No data to download.",
+"Gagal membuat file Excel.": "Failed to create the Excel file.",
+"Belum ada data Supply.": "No Supply data yet.",
+"L \u00b7": "M \u00b7",
+"P \u00b7": "F \u00b7",
+"Menyimpan...": "Saving...",
 "Sinkronkan data Drive atau upload file Excel di kartu sumber di atas.": "Sync Drive data or upload an Excel file in the source card above.",
 "Tambah pengamatan sebelum menetapkan waktu baku.": "Add observations before setting the standard time.",
 "Style ini belum punya master proses. Ketik nama proses lalu pilih \"Gunakan sebagai proses manual\".": "This style has no process master yet. Type a process name, then choose \"Use as manual process\".",
@@ -30145,6 +30288,20 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "Total Proses per Departemen x J & Persentase": "\ubd80\uc11c\ubcc4 \ucd1d \uacf5\uc815 \uc218 x J \ubc0f \ube44\uc728",
 "Total CT per Departemen x J (dtk) & Persentase": "\ubd80\uc11c\ubcc4 \ucd1d CT x J (\ucd08) \ubc0f \ube44\uc728",
 "CT Ref Proses Tercepat:": "\ucd5c\ub2e8 \uacf5\uc815 CT \uae30\uc900:",
+"Bahasa ini belum bisa dimuat. Periksa koneksi lalu coba lagi.": "\uc774 \uc5b8\uc5b4\ub97c \ubd88\ub7ec\uc62c \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \uc5f0\uacb0\uc744 \ud655\uc778\ud55c \ud6c4 \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.",
+"Ganti kata sandi": "\ube44\ubc00\ubc88\ud638 \ubcc0\uacbd",
+"Mulai 2027 semua pengguna wajib membuat kata sandi baru, lalu menggantinya setiap 3 bulan.": "2027\ub144\ubd80\ud130 \ubaa8\ub4e0 \uc0ac\uc6a9\uc790\ub294 \uc0c8 \ube44\ubc00\ubc88\ud638\ub97c \ub9cc\ub4e4\uace0 3\uac1c\uc6d4\ub9c8\ub2e4 \ubcc0\uacbd\ud574\uc57c \ud569\ub2c8\ub2e4.",
+"Kata sandi ini sudah dipakai 3 bulan. Buat kata sandi baru untuk melanjutkan.": "\uc774 \ube44\ubc00\ubc88\ud638\ub97c 3\uac1c\uc6d4 \ub3d9\uc548 \uc0ac\uc6a9\ud588\uc2b5\ub2c8\ub2e4. \uacc4\uc18d\ud558\ub824\uba74 \uc0c8 \ube44\ubc00\ubc88\ud638\ub97c \ub9cc\ub4dc\uc138\uc694.",
+"Kata sandi ini dibuat oleh Admin. Buat kata sandi baru milik Anda sendiri.": "\uc774 \ube44\ubc00\ubc88\ud638\ub294 \uad00\ub9ac\uc790\uac00 \uc124\uc815\ud588\uc2b5\ub2c8\ub2e4. \ubcf8\uc778\uc758 \uc0c8 \ube44\ubc00\ubc88\ud638\ub97c \ub9cc\ub4dc\uc138\uc694.",
+"Kata sandi lama": "\uae30\uc874 \ube44\ubc00\ubc88\ud638",
+"Ulangi kata sandi baru": "\uc0c8 \ube44\ubc00\ubc88\ud638 \ub2e4\uc2dc \uc785\ub825",
+"Minimal 6 karakter dan tidak boleh sama dengan kata sandi sebelumnya.": "6\uc790 \uc774\uc0c1\uc774\uba70 \uc774\uc804 \ube44\ubc00\ubc88\ud638\uc640 \uac19\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"Lupa kata sandi lama? Hubungi Admin IE.": "\uae30\uc874 \ube44\ubc00\ubc88\ud638\ub97c \uc78a\uc73c\uc168\ub098\uc694? IE \uad00\ub9ac\uc790\uc5d0\uac8c \ubb38\uc758\ud558\uc138\uc694.",
+"Simpan kata sandi baru": "\uc0c8 \ube44\ubc00\ubc88\ud638 \uc800\uc7a5",
+"Lanjutkan dulu, ganti nanti": "\uc77c\ub2e8 \uacc4\uc18d\ud558\uace0 \ub098\uc911\uc5d0 \ubcc0\uacbd",
+"Kata sandi baru tidak boleh sama dengan kata sandi sebelumnya.": "\uc0c8 \ube44\ubc00\ubc88\ud638\ub294 \uc774\uc804 \ube44\ubc00\ubc88\ud638\uc640 \uac19\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"Server belum bisa dihubungi. Kata sandi belum diganti.": "\uc11c\ubc84\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \ube44\ubc00\ubc88\ud638\uac00 \ubcc0\uacbd\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4.",
+"JENIS MESIN": "\uae30\uacc4 \uc720\ud615",
 "Hapus dari Database": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc0ad\uc81c",
 "Hanya Super Admin yang dapat menghapus.": "Super Admin\ub9cc \uc0ad\uc81c\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
 "Tidak ada style yang perlu dihapus.": "\uc0ad\uc81c\ud560 \uc2a4\ud0c0\uc77c\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.",
@@ -30182,6 +30339,15 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "Sesi Supply tidak ditemukan.": "\uc11c\ud50c\ub77c\uc774 \uc138\uc158\uc744 \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
 "Minimal 1 siklus harus tersisa (atau hapus sesi sekaligus).": "\ucd5c\uc18c 1\uac1c \uc0ac\uc774\ud074\uc740 \ub0a8\uc544 \uc788\uc5b4\uc57c \ud569\ub2c8\ub2e4 (\ub610\ub294 \uc138\uc158 \uc804\uccb4 \uc0ad\uc81c).",
 "Anda hanya dapat menghapus sesi Supply milik Anda sendiri.": "\ubcf8\uc778\uc758 \uc11c\ud50c\ub77c\uc774 \uc138\uc158\ub9cc \uc0ad\uc81c\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"\u00b7 semua line \u00b7": "\u00b7 \ubaa8\ub4e0 \ub77c\uc778 \u00b7",
+"karyawan terbaca \u00b7 Card No:": "\uba85 \uc9c1\uc6d0 \uc77d\uc74c \u00b7 \uce74\ub4dc \ubc88\ud638:",
+"\u00b7 Jenis Kelamin:": "\u00b7 \uc131\ubcc4:",
+"Tidak ada data untuk diunduh.": "\ub2e4\uc6b4\ub85c\ub4dc\ud560 \ub370\uc774\ud130\uac00 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"Gagal membuat file Excel.": "Excel \ud30c\uc77c\uc744 \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4.",
+"Belum ada data Supply.": "\uc544\uc9c1 Supply \ub370\uc774\ud130\uac00 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"L \u00b7": "\ub0a8 \u00b7",
+"P \u00b7": "\uc5ec \u00b7",
+"Menyimpan...": "\uc800\uc7a5 \uc911...",
 "Sinkronkan data Drive atau upload file Excel di kartu sumber di atas.": "\uc704\uc758 \uc18c\uc2a4 \uce74\ub4dc\uc5d0\uc11c Drive \ub370\uc774\ud130\ub97c \ub3d9\uae30\ud654\ud558\uac70\ub098 Excel \ud30c\uc77c\uc744 \uc5c5\ub85c\ub4dc\ud558\uc138\uc694.",
 "Tambah pengamatan sebelum menetapkan waktu baku.": "\ud45c\uc900 \uc2dc\uac04\uc744 \uc815\ud558\uae30 \uc804\uc5d0 \uad00\uce21\uc744 \ucd94\uac00\ud558\uc138\uc694.",
 "Style ini belum punya master proses. Ketik nama proses lalu pilih \"Gunakan sebagai proses manual\".": "\uc774 \uc2a4\ud0c0\uc77c\uc5d0\ub294 \uc544\uc9c1 \uacf5\uc815 \ub9c8\uc2a4\ud130\uac00 \uc5c6\uc2b5\ub2c8\ub2e4. \uacf5\uc815\uba85\uc744 \uc785\ub825\ud55c \ub4a4 \"\uc218\ub3d9 \uacf5\uc815\uc73c\ub85c \uc0ac\uc6a9\"\uc744 \uc120\ud0dd\ud558\uc138\uc694.",
@@ -30217,6 +30383,49 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "tetap memakai data sebelumnya": "\uc774\uc804 \ub370\uc774\ud130\ub97c \uacc4\uc18d \uc0ac\uc6a9\ud569\ub2c8\ub2e4",
 ", apa pun tanggal observasinya. Data lama tidak dihapus, tetap ada di Bank Data Report.": "(\uad00\uce21 \ub0a0\uc9dc\uc640 \ubb34\uad00). \uc774\uc804 \ub370\uc774\ud130\ub294 \uc0ad\uc81c\ub418\uc9c0 \uc54a\uace0 \ub370\uc774\ud130 \ubc45\ud06c \ub9ac\ud3ec\ud2b8\uc5d0 \ub0a8\uc544 \uc788\uc2b5\ub2c8\ub2e4."});
 RULES_X = [
+[new RegExp("^Hapus ([\\d.,]+) proses\\?$"), "Delete $<1> processes?", "\uacf5\uc815 $<1>\uac1c\ub97c \uc0ad\uc81c\ud560\uae4c\uc694?"],
+[new RegExp("^Hapus ([\\d.,]+) proses$"), "Delete $<1> processes", "\uacf5\uc815 $<1>\uac1c \uc0ad\uc81c"],
+[new RegExp("^Hapus ([\\d.,]+) style dari database\\?$"), "Delete $<1> styles from the database?", "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc2a4\ud0c0\uc77c $<1>\uac1c\ub97c \uc0ad\uc81c\ud558\uc2dc\uaca0\uc2b5\ub2c8\uae4c?"],
+[new RegExp("^Hapus (.*?) Style$"), "Delete $<1> Styles", "\uc2a4\ud0c0\uc77c $<1>\uac1c \uc0ad\uc81c"],
+[new RegExp("^([\\d.,]+) posisi terisi, ([\\d.,]+) proses belum punya posisi \u00b7 Tekan tahan lalu geser proses untuk pindah posisi$"), "$<1> positions filled, $<2> processes without a position \u00b7 Press, hold and drag a process to move it", "$<1>\uac1c \uc704\uce58 \ubc30\uc815\ub428, \uc704\uce58 \uc5c6\ub294 \uacf5\uc815 $<2>\uac1c \u00b7 \uacf5\uc815\uc744 \uae38\uac8c \ub204\ub978 \ud6c4 \ub04c\uc5b4 \uc704\uce58 \uc774\ub3d9"],
+[new RegExp("^([\\d.,]+) posisi terisi, ([\\d.,]+) proses belum punya posisi$"), "$<1> positions filled, $<2> processes without a position", "$<1>\uac1c \uc704\uce58 \ubc30\uc815\ub428, \uc704\uce58 \uc5c6\ub294 \uacf5\uc815 $<2>\uac1c"],
+[new RegExp("^Posisi (.*?), terisi$"), "Position $<1>, filled", "\uc704\uce58 $<1>, \ubc30\uc815\ub428"],
+[new RegExp("^Posisi (.*?), kosong$"), "Position $<1>, empty", "\uc704\uce58 $<1>, \ube44\uc5b4 \uc788\uc74c"],
+[new RegExp("^karyawan terbaca \u00b7 ([\\d.,]+) NIK dobel dilewati \u00b7 ([\\d.,]+) baris tanpa NIK dilewati \u00b7 Card No:$"), "employees read \u00b7 $<1> duplicate NIK skipped \u00b7 $<2> rows without NIK skipped \u00b7 Card No:", "\uba85 \uc9c1\uc6d0 \uc77d\uc74c \u00b7 \uc911\ubcf5 NIK $<1>\uac1c \uac74\ub108\ub700 \u00b7 NIK \uc5c6\ub294 \ud589 $<2>\uac1c \uac74\ub108\ub700 \u00b7 \uce74\ub4dc \ubc88\ud638:"],
+[new RegExp("^karyawan terbaca \u00b7 ([\\d.,]+) NIK dobel dilewati \u00b7 Card No:$"), "employees read \u00b7 $<1> duplicate NIK skipped \u00b7 Card No:", "\uba85 \uc9c1\uc6d0 \uc77d\uc74c \u00b7 \uc911\ubcf5 NIK $<1>\uac1c \uac74\ub108\ub700 \u00b7 \uce74\ub4dc \ubc88\ud638:"],
+[new RegExp("^karyawan terbaca \u00b7 ([\\d.,]+) baris tanpa NIK dilewati \u00b7 Card No:$"), "employees read \u00b7 $<1> rows without NIK skipped \u00b7 Card No:", "\uba85 \uc9c1\uc6d0 \uc77d\uc74c \u00b7 NIK \uc5c6\ub294 \ud589 $<1>\uac1c \uac74\ub108\ub700 \u00b7 \uce74\ub4dc \ubc88\ud638:"],
+[new RegExp("^P \u00b7 (.*?) kosong \u00b7$"), "F \u00b7 $<1> empty \u00b7", "\uc5ec \u00b7 $<1>\uba85 \ube44\uc5b4 \uc788\uc74c \u00b7"],
+[new RegExp("^P \u00b7 (.*?) kosong$"), "F \u00b7 $<1> empty", "\uc5ec \u00b7 $<1>\uba85 \ube44\uc5b4 \uc788\uc74c"],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah, ([\\d.,]+) jenis kelamin diisi, (.*?) aktif kembali, (.*?) dinonaktifkan\\.$"), "Employee data updated: $<1> new, $<2> changed, $<3> genders filled, $<4> reactivated, $<5> deactivated.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>, \uc131\ubcc4 \uc785\ub825 $<3>, \uc7ac\ud65c\uc131\ud654 $<4>, \ube44\ud65c\uc131\ud654 $<5>."],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah, ([\\d.,]+) jenis kelamin diisi, (.*?) aktif kembali\\.$"), "Employee data updated: $<1> new, $<2> changed, $<3> genders filled, $<4> reactivated.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>, \uc131\ubcc4 \uc785\ub825 $<3>, \uc7ac\ud65c\uc131\ud654 $<4>."],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah, ([\\d.,]+) jenis kelamin diisi, (.*?) dinonaktifkan\\.$"), "Employee data updated: $<1> new, $<2> changed, $<3> genders filled, $<4> deactivated.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>, \uc131\ubcc4 \uc785\ub825 $<3>, \ube44\ud65c\uc131\ud654 $<4>."],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah, ([\\d.,]+) jenis kelamin diisi\\.$"), "Employee data updated: $<1> new, $<2> changed, $<3> genders filled.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>, \uc131\ubcc4 \uc785\ub825 $<3>."],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah, (.*?) aktif kembali, (.*?) dinonaktifkan\\.$"), "Employee data updated: $<1> new, $<2> changed, $<3> reactivated, $<4> deactivated.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>, \uc7ac\ud65c\uc131\ud654 $<3>, \ube44\ud65c\uc131\ud654 $<4>."],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah, (.*?) aktif kembali\\.$"), "Employee data updated: $<1> new, $<2> changed, $<3> reactivated.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>, \uc7ac\ud65c\uc131\ud654 $<3>."],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah, (.*?) dinonaktifkan\\.$"), "Employee data updated: $<1> new, $<2> changed, $<3> deactivated.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>, \ube44\ud65c\uc131\ud654 $<3>."],
+[new RegExp("^Data karyawan diperbarui: (.*?) baru, (.*?) berubah\\.$"), "Employee data updated: $<1> new, $<2> changed.", "\uc9c1\uc6d0 \ub370\uc774\ud130 \uc5c5\ub370\uc774\ud2b8\ub428: \uc2e0\uaddc $<1>, \ubcc0\uacbd $<2>."],
+[new RegExp("^Edit manual (.*?) oleh (.*?)$"), "Edited manually $<1> by $<2>", "\uc218\ub3d9 \ud3b8\uc9d1 $<1>, $<2>"],
+[new RegExp("^FOB diambil dari laporan style yang sama di (.*?) \\(disimpan (.*?)\\)\\. Bisa diganti, lalu Simpan Parameter\\.$"), "FOB taken from the report of the same style on $<1> (saved $<2>). You can change it, then Save Parameters.", "$<1>\uc758 \ub3d9\uc77c \uc2a4\ud0c0\uc77c \ubcf4\uace0\uc11c\uc5d0\uc11c \uac00\uc838\uc628 FOB\uc785\ub2c8\ub2e4 ($<2> \uc800\uc7a5). \ubcc0\uacbd \ud6c4 \ub9e4\uac1c\ubcc0\uc218 \uc800\uc7a5\uc744 \ub204\ub974\uc138\uc694."],
+[new RegExp("^Gagal membuat PDF: (.*?) Gunakan Cetak lalu pilih \"Save as PDF\"\\.$"), "Failed to create PDF: $<1> Use Print, then choose \"Save as PDF\".", "PDF\ub97c \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4: $<1> \uc778\uc1c4\ub97c \uc0ac\uc6a9\ud55c \ud6c4 \"Save as PDF\"\ub97c \uc120\ud0dd\ud558\uc138\uc694."],
+[new RegExp("^Gagal membuat file Excel\\. (.*?)$"), "Failed to create the Excel file. $<1>", "Excel \ud30c\uc77c\uc744 \ub9cc\ub4e4\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4. $<1>"],
+[new RegExp("^(.*?): ([\\d.,]+) proses, ([\\d.,]+) sesi CT, laporan \\& mutasi ikut berganti\\.$"), "$<1>: $<2> processes, $<3> CT sessions, reports & transfers change too.", "$<1>: \uacf5\uc815 $<2>\uac1c, CT \uc138\uc158 $<3>\uac1c, \ubcf4\uace0\uc11c \ubc0f \uc774\ub3d9\ub3c4 \ud568\uaed8 \ubcc0\uacbd\ub429\ub2c8\ub2e4."],
+[new RegExp("^CT disalin ke style (.*?): ([\\d.,]+) baris observasi, ([\\d.,]+) proses \\(([\\d.,]+) proses baru di Master Proses\\), ([\\d.,]+) proses tambahan belum punya data CT, ([\\d.,]+) proses dilewati karena sudah punya observasi\\.$"), "CT copied to style $<1>: $<2> observation rows, $<3> processes ($<4> new processes in Process Master), $<5> additional processes have no CT data yet, $<6> processes skipped because they already have observations.", "CT\uac00 \uc2a4\ud0c0\uc77c $<1>(\uc73c)\ub85c \ubcf5\uc0ac\ub428: \uad00\uce21 \ud589 $<2>\uac1c, \uacf5\uc815 $<3>\uac1c (\uacf5\uc815 \ub9c8\uc2a4\ud130 \uc2e0\uaddc \uacf5\uc815 $<4>\uac1c), \ucd94\uac00 \uacf5\uc815 $<5>\uac1c\ub294 \uc544\uc9c1 CT \ub370\uc774\ud130 \uc5c6\uc74c, \uc774\ubbf8 \uad00\uce21\uc774 \uc788\uc5b4 \uacf5\uc815 $<6>\uac1c \uac74\ub108\ub700."],
+[new RegExp("^CT disalin ke style (.*?): ([\\d.,]+) baris observasi, ([\\d.,]+) proses \\(([\\d.,]+) proses baru di Master Proses\\), ([\\d.,]+) proses tambahan belum punya data CT\\.$"), "CT copied to style $<1>: $<2> observation rows, $<3> processes ($<4> new processes in Process Master), $<5> additional processes have no CT data yet.", "CT\uac00 \uc2a4\ud0c0\uc77c $<1>(\uc73c)\ub85c \ubcf5\uc0ac\ub428: \uad00\uce21 \ud589 $<2>\uac1c, \uacf5\uc815 $<3>\uac1c (\uacf5\uc815 \ub9c8\uc2a4\ud130 \uc2e0\uaddc \uacf5\uc815 $<4>\uac1c), \ucd94\uac00 \uacf5\uc815 $<5>\uac1c\ub294 \uc544\uc9c1 CT \ub370\uc774\ud130 \uc5c6\uc74c."],
+[new RegExp("^CT disalin ke style (.*?): ([\\d.,]+) baris observasi, ([\\d.,]+) proses \\(([\\d.,]+) proses baru di Master Proses\\), ([\\d.,]+) proses dilewati karena sudah punya observasi\\.$"), "CT copied to style $<1>: $<2> observation rows, $<3> processes ($<4> new processes in Process Master), $<5> processes skipped because they already have observations.", "CT\uac00 \uc2a4\ud0c0\uc77c $<1>(\uc73c)\ub85c \ubcf5\uc0ac\ub428: \uad00\uce21 \ud589 $<2>\uac1c, \uacf5\uc815 $<3>\uac1c (\uacf5\uc815 \ub9c8\uc2a4\ud130 \uc2e0\uaddc \uacf5\uc815 $<4>\uac1c), \uc774\ubbf8 \uad00\uce21\uc774 \uc788\uc5b4 \uacf5\uc815 $<5>\uac1c \uac74\ub108\ub700."],
+[new RegExp("^CT disalin ke style (.*?): ([\\d.,]+) baris observasi, ([\\d.,]+) proses \\(([\\d.,]+) proses baru di Master Proses\\)\\.$"), "CT copied to style $<1>: $<2> observation rows, $<3> processes ($<4> new processes in Process Master).", "CT\uac00 \uc2a4\ud0c0\uc77c $<1>(\uc73c)\ub85c \ubcf5\uc0ac\ub428: \uad00\uce21 \ud589 $<2>\uac1c, \uacf5\uc815 $<3>\uac1c (\uacf5\uc815 \ub9c8\uc2a4\ud130 \uc2e0\uaddc \uacf5\uc815 $<4>\uac1c)."],
+[new RegExp("^CT disalin ke style (.*?): ([\\d.,]+) baris observasi, ([\\d.,]+) proses, ([\\d.,]+) proses tambahan belum punya data CT, ([\\d.,]+) proses dilewati karena sudah punya observasi\\.$"), "CT copied to style $<1>: $<2> observation rows, $<3> processes, $<4> additional processes have no CT data yet, $<5> processes skipped because they already have observations.", "CT\uac00 \uc2a4\ud0c0\uc77c $<1>(\uc73c)\ub85c \ubcf5\uc0ac\ub428: \uad00\uce21 \ud589 $<2>\uac1c, \uacf5\uc815 $<3>\uac1c, \ucd94\uac00 \uacf5\uc815 $<4>\uac1c\ub294 \uc544\uc9c1 CT \ub370\uc774\ud130 \uc5c6\uc74c, \uc774\ubbf8 \uad00\uce21\uc774 \uc788\uc5b4 \uacf5\uc815 $<5>\uac1c \uac74\ub108\ub700."],
+[new RegExp("^CT disalin ke style (.*?): ([\\d.,]+) baris observasi, ([\\d.,]+) proses, ([\\d.,]+) proses tambahan belum punya data CT\\.$"), "CT copied to style $<1>: $<2> observation rows, $<3> processes, $<4> additional processes have no CT data yet.", "CT\uac00 \uc2a4\ud0c0\uc77c $<1>(\uc73c)\ub85c \ubcf5\uc0ac\ub428: \uad00\uce21 \ud589 $<2>\uac1c, \uacf5\uc815 $<3>\uac1c, \ucd94\uac00 \uacf5\uc815 $<4>\uac1c\ub294 \uc544\uc9c1 CT \ub370\uc774\ud130 \uc5c6\uc74c."],
+[new RegExp("^CT disalin ke style (.*?): ([\\d.,]+) baris observasi, ([\\d.,]+) proses, ([\\d.,]+) proses dilewati karena sudah punya observasi\\.$"), "CT copied to style $<1>: $<2> observation rows, $<3> processes, $<4> processes skipped because they already have observations.", "CT\uac00 \uc2a4\ud0c0\uc77c $<1>(\uc73c)\ub85c \ubcf5\uc0ac\ub428: \uad00\uce21 \ud589 $<2>\uac1c, \uacf5\uc815 $<3>\uac1c, \uc774\ubbf8 \uad00\uce21\uc774 \uc788\uc5b4 \uacf5\uc815 $<4>\uac1c \uac74\ub108\ub700."],
+[new RegExp("^(.*?) \\+ (.*?) \\- (.*?) = (.*?), di bawah 100 \\-> \\+ (.*?) \\((.*?) x 160, aturan minimal stok\\) = (.*?)$"), "$<1> + $<2> - $<3> = $<4>, below 100 -> + $<5> ($<6> x 160, minimum stock rule) = $<7>", "$<1> + $<2> - $<3> = $<4>, 100 \ubbf8\ub9cc -> + $<5> ($<6> x 160, \ucd5c\uc18c \uc7ac\uace0 \uaddc\uce59) = $<7>"],
+[new RegExp("^Departemen (.*?): CT Opt wajib direkam \\(CT Helper boleh 0\\)\\.$"), "$<1> Department: Operator CT must be recorded (Helper CT may be 0).", "$<1> \ubd80\uc11c: \uc791\uc5c5\uc790 CT\ub294 \ud544\uc218\uc785\ub2c8\ub2e4 (\ubcf4\uc870 CT\ub294 0 \uac00\ub2a5)."],
+[new RegExp("^Gagal export Excel Supply: (.*?)$"), "Supply Excel export failed: $<1>", "Supply Excel \ub0b4\ubcf4\ub0b4\uae30 \uc2e4\ud328: $<1>"],
+[new RegExp("^Belum ada hari aktif di periode (.*?) s/d (.*?)\\. Upload file di kartu sumber di atas\\.$"), "No active days in period $<1> to $<2>. Upload files in the source cards above.", "$<1> ~ $<2> \uae30\uac04\uc5d0 \uac00\ub3d9\uc77c\uc774 \uc5c6\uc2b5\ub2c8\ub2e4. \uc704\uc758 \uc18c\uc2a4 \uce74\ub4dc\uc5d0\uc11c \ud30c\uc77c\uc744 \uc5c5\ub85c\ub4dc\ud558\uc138\uc694."],
+[new RegExp("^Master Proses Supply (.*?) dihapus\\.$"), "Supply Process Master $<1> deleted.", "\uc11c\ud50c\ub77c\uc774 \uacf5\uc815 \ub9c8\uc2a4\ud130 $<1>\uc774(\uac00) \uc0ad\uc81c\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
+[new RegExp("^Bank data tersimpan: ([\\d.,]+) proses dilengkapi, ([\\d.,]+) proses baru, ([\\d.,]+) style baru\\.$"), "Data bank saved: $<1> processes completed, $<2> new processes, $<3> new styles.", "\ub370\uc774\ud130 \ubc45\ud06c \uc800\uc7a5\ub428: \uacf5\uc815 $<1>\uac1c \ubcf4\uc644, \uc0c8 \uacf5\uc815 $<2>\uac1c, \uc0c8 \uc2a4\ud0c0\uc77c $<3>\uac1c."],
+[new RegExp("^Bank data tersimpan: ([\\d.,]+) proses dilengkapi, ([\\d.,]+) proses baru, ([\\d.,]+) style baru, ([\\d.,]+) data CT\\.$"), "Data bank saved: $<1> processes completed, $<2> new processes, $<3> new styles, $<4> CT records.", "\ub370\uc774\ud130 \ubc45\ud06c \uc800\uc7a5\ub428: \uacf5\uc815 $<1>\uac1c \ubcf4\uc644, \uc0c8 \uacf5\uc815 $<2>\uac1c, \uc0c8 \uc2a4\ud0c0\uc77c $<3>\uac1c, CT \ub370\uc774\ud130 $<4>\uac74."],
+[new RegExp("^Gambar style (.*?) disimpan\\.$"), "Style image $<1> saved.", "\uc2a4\ud0c0\uc77c \uc774\ubbf8\uc9c0 $<1>\uc774(\uac00) \uc800\uc7a5\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
+[new RegExp("^\u00b7 ([\\d.,]+) posisi terisi \u00b7 Dipilih:$"), "\u00b7 $<1> positions filled \u00b7 Selected:", "\u00b7 $<1>\uac1c \uc704\uce58 \ubc30\uc815\ub428 \u00b7 \uc120\ud0dd:"],
+[new RegExp("^(.*?) pcs/jam$"), "$<1> pcs/hour", "$<1>\uac1c/\uc2dc\uac04"],
 [new RegExp("^Belum ada hari aktif di periode (.*?) s/d (.*?)\\. Sinkronkan data Drive atau upload file Excel di kartu sumber di atas\\.$"), "No active days in period $<1> to $<2>. Sync Drive data or upload an Excel file in the source card above.", "$<1> ~ $<2> \uae30\uac04\uc5d0 \uac00\ub3d9\uc77c\uc774 \uc5c6\uc2b5\ub2c8\ub2e4. \uc704\uc758 \uc18c\uc2a4 \uce74\ub4dc\uc5d0\uc11c Drive \ub370\uc774\ud130\ub97c \ub3d9\uae30\ud654\ud558\uac70\ub098 Excel \ud30c\uc77c\uc744 \uc5c5\ub85c\ub4dc\ud558\uc138\uc694."],
 [new RegExp("^Data belum cukup \\(uji kecukupan 95%/5%\\) pada: (.*?)\\. Tambah pengamatan sebelum menetapkan waktu baku\\.$"), "Insufficient data (95%/5% adequacy test) for: $<1>. Add observations before setting the standard time.", "\ub370\uc774\ud130 \ubd80\uc871(95%/5% \ucda9\ubd84\uc131 \uac80\uc815): $<1>. \ud45c\uc900 \uc2dc\uac04\uc744 \uc815\ud558\uae30 \uc804\uc5d0 \uad00\uce21\uc744 \ucd94\uac00\ud558\uc138\uc694."],
 [new RegExp("^Ada ([\\d.,]+) siklus stopwatch yang belum disimpan\\. Draft akan dibuang\\.$"), "There are $<1> unsaved stopwatch cycles. The draft will be discarded.", "\uc800\uc7a5\ud558\uc9c0 \uc54a\uc740 \uc2a4\ud1b1\uc6cc\uce58 \uc0ac\uc774\ud074\uc774 $<1>\uac1c \uc788\uc2b5\ub2c8\ub2e4. \ucd08\uc548\uc774 \uc0ad\uc81c\ub429\ub2c8\ub2e4."],
@@ -30377,10 +30586,8 @@ RULES_X = [
 [new RegExp("^Mungkin sama dengan: (.*?)$"), "Possibly the same as: $<1>", "\uac19\uc740 \uacf5\uc815\uc77c \uc218 \uc788\uc74c: $<1>"],
 [new RegExp("^([\\d.,]+) baris Excel tidak bisa dibaca$"), "$<1> Excel rows could not be read", "\uc77d\uc744 \uc218 \uc5c6\ub294 \uc5d1\uc140 \ud589 $<1>\uac1c"],
 [new RegExp("^([\\d.,]+) proses belum punya departemen\\. Pilih HTL / HWP atau Lewati\\.$"), "$<1> processes have no department. Choose HTL / HWP or Skip.", "\ubd80\uc11c\uac00 \uc5c6\ub294 \uacf5\uc815 $<1>\uac1c. HTL / HWP\ub97c \uc120\ud0dd\ud558\uac70\ub098 \uac74\ub108\ub6f0\uc138\uc694."],
-[new RegExp("^Bank data tersimpan: ([\\d.,]+) proses dilengkapi, ([\\d.,]+) proses baru, ([\\d.,]+) style baru\\.$"), "Data bank saved: $<1> processes completed, $<2> new processes, $<3> new styles.", "\ub370\uc774\ud130 \ubc45\ud06c \uc800\uc7a5\ub428: \uacf5\uc815 $<1>\uac1c \ubcf4\uc644, \uc0c8 \uacf5\uc815 $<2>\uac1c, \uc0c8 \uc2a4\ud0c0\uc77c $<3>\uac1c."],
 [new RegExp("^([\\d.,]+) style tidak dihitung karena master\\-nya baru berisi proses HWP / HTL$"), "$<1> styles are not counted because their master only contains HWP / HTL processes", "\ub9c8\uc2a4\ud130\uc5d0 HWP / HTL \uacf5\uc815\ub9cc \uc788\uc5b4 \uacc4\uc0b0\uc5d0\uc11c \uc81c\uc678\ub41c \uc2a4\ud0c0\uc77c $<1>\uac1c"],
 [new RegExp("^([\\d.,]+) data CT masuk sebagai observasi dengan operator \"Bank Data Excel\"\\. CT Proses = CT Opt \\+ CT Helper\\.$"), "$<1> CT records are saved as observations with operator \"Bank Data Excel\". Process CT = Operator CT + Helper CT.", "CT \ub370\uc774\ud130 $<1>\uac74\uc774 \uc791\uc5c5\uc790 \"Bank Data Excel\"\uc758 \uad00\uce21\uc73c\ub85c \uc800\uc7a5\ub429\ub2c8\ub2e4. \uacf5\uc815 CT = \uc791\uc5c5\uc790 CT + \ud5ec\ud37c CT."],
-[new RegExp("^Bank data tersimpan: ([\\d.,]+) proses dilengkapi, ([\\d.,]+) proses baru, ([\\d.,]+) style baru, ([\\d.,]+) data CT\\.$"), "Data bank saved: $<1> processes completed, $<2> new processes, $<3> new styles, $<4> CT records.", "\ub370\uc774\ud130 \ubc45\ud06c \uc800\uc7a5\ub428: \uacf5\uc815 $<1>\uac1c \ubcf4\uc644, \uc0c8 \uacf5\uc815 $<2>\uac1c, \uc0c8 \uc2a4\ud0c0\uc77c $<3>\uac1c, CT \ub370\uc774\ud130 $<4>\uac74."],
 [new RegExp("^Konfirmasi Departemen \\((.*?)\\)$"), "Confirm Departments ($<1>)", "\ubd80\uc11c \ud655\uc778 ($<1>)"],
 [new RegExp("^Simpan ([\\d.,]+) proses$"), "Save $<1> processes", "\uacf5\uc815 $<1>\uac1c \uc800\uc7a5"],
 [new RegExp("^Departemen ([\\d.,]+) proses disimpan\\.$"), "Departments of $<1> processes saved.", "\uacf5\uc815 $<1>\uac1c\uc758 \ubd80\uc11c\uac00 \uc800\uc7a5\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
@@ -30479,8 +30686,6 @@ RULES_X = [
 [new RegExp("^FOB file \\$(.*?)$"), "File FOB $$<1>", "\ud30c\uc77c FOB $$<1>"],
 [new RegExp("^([\\d.,]+) style memakai FOB rata\\-rata dari file stok karena FOB\\-nya belum diisi di Smart IE\\.$"), "$<1> styles use the average FOB from the stock file because no FOB has been entered in Smart IE.", "\uc2a4\ud0c0\uc77c $<1>\uac1c\ub294 Smart IE\uc5d0 FOB\uac00 \uc5c6\uc5b4 \uc7ac\uace0 \ud30c\uc77c\uc758 \ud3c9\uade0 FOB\ub97c \uc0ac\uc6a9\ud569\ub2c8\ub2e4."],
 [new RegExp("^([\\d.,]+) proses memakai departemen yang tidak valid$"), "$<1> processes use an invalid department", "\uc798\ubabb\ub41c \ubd80\uc11c\ub97c \uc0ac\uc6a9\ud558\ub294 \uacf5\uc815 $<1>\uac1c"],
-[new RegExp("^Hapus ([\\d.,]+) proses\\?$"), "Delete $<1> processes?", "\uacf5\uc815 $<1>\uac1c\ub97c \uc0ad\uc81c\ud560\uae4c\uc694?"],
-[new RegExp("^Hapus ([\\d.,]+) proses$"), "Delete $<1> processes", "\uacf5\uc815 $<1>\uac1c \uc0ad\uc81c"],
 [new RegExp("^([\\d.,]+) proses dihapus\\.$"), "$<1> processes deleted.", "\uacf5\uc815 $<1>\uac1c\uac00 \uc0ad\uc81c\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
 [new RegExp("^File (.*?) untuk tanggal ini belum ada di Drive maupun hasil upload\\.$"), "$<1> file for this date is not in Drive or among the uploads yet.", "\uc774 \ub0a0\uc9dc\uc758 $<1> \ud30c\uc77c\uc774 Drive\uc640 \uc5c5\ub85c\ub4dc \ubaa8\ub450\uc5d0 \uc544\uc9c1 \uc5c6\uc2b5\ub2c8\ub2e4."],
 [new RegExp("^Inventory Reward System ikut diperbarui dari ([\\d.,]+) file\\.$"), "Reward System inventory was also updated from $<1> files.", "Reward System \uc7ac\uace0\ub3c4 \ud30c\uc77c $<1>\uac1c\ub85c \uc5c5\ub370\uc774\ud2b8\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
@@ -30531,7 +30736,6 @@ RULES_X = [
 [new RegExp("^File (.*?) untuk tanggal ini belum di\\-upload\\.$"), "The $<1> file for this date has not been uploaded yet.", "\uc774 \ub0a0\uc9dc\uc758 $<1> \ud30c\uc77c\uc774 \uc544\uc9c1 \uc5c5\ub85c\ub4dc\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4."],
 [new RegExp("^Menghapus ([\\d.,]+) proses Supply dan data style ini\\.$"), "This deletes $<1> Supply processes and this style data.", "\uc11c\ud50c\ub77c\uc774 \uacf5\uc815 $<1>\uac1c\uc640 \uc774 \uc2a4\ud0c0\uc77c \ub370\uc774\ud130\ub97c \uc0ad\uc81c\ud569\ub2c8\ub2e4."],
 [new RegExp("^Data CT di ([\\d.,]+) proses ikut dihapus dari semua laporan Supply\\.$"), "CT data of $<1> processes will also be removed from all Supply reports.", "\uacf5\uc815 $<1>\uac1c\uc758 CT \ub370\uc774\ud130\ub3c4 \ubaa8\ub4e0 \uc11c\ud50c\ub77c\uc774 \ubcf4\uace0\uc11c\uc5d0\uc11c \uc0ad\uc81c\ub429\ub2c8\ub2e4."],
-[new RegExp("^Master Proses Supply (.*?) dihapus\\.$"), "Supply Process Master $<1> deleted.", "\uc11c\ud50c\ub77c\uc774 \uacf5\uc815 \ub9c8\uc2a4\ud130 $<1> \uc0ad\uc81c\ub428."],
 [new RegExp("^Belum ada file stok SPM tanggal (.*?)\\.$"), "No SPM stock file for $<1> yet.", "$<1> SPM \uc7ac\uace0 \ud30c\uc77c\uc774 \uc544\uc9c1 \uc5c6\uc2b5\ub2c8\ub2e4."],
 [new RegExp("^(.*?) aktual$"), "$<1> actual", "\uc2e4\uc81c $<1>"],
 [new RegExp("^(.*?) CT ref$"), "$<1> ref CT", "\ucc38\uc870 CT $<1>"],
@@ -30599,12 +30803,13 @@ RULES_X = [
 [new RegExp("^Membaca (.*?)\\.\\.\\.$"), "Reading $<1>...", "$<1> \uc77d\ub294 \uc911..."],
 [new RegExp("^Sheet SPM 1 / SPM 2 tidak ditemukan di (.*?)\\.$"), "Sheet SPM 1 / SPM 2 not found in $<1>.", "$<1>\uc5d0\uc11c SPM 1 / SPM 2 \uc2dc\ud2b8\ub97c \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4."],
 [new RegExp("^Total (.*?) J \u00b7 ([\\d.,]+) style$"), "Total $<1> J \u00b7 $<2> styles", "\ucd1d J $<1>\uac1c \u00b7 \uc2a4\ud0c0\uc77c $<2>\uac1c"],
+[new RegExp("^(.*?) \\(dihapus\\)$"), "$<1> (deleted)", "$<1> (\uc0ad\uc81c\ub428)"],
+[new RegExp("^(.*?) \\- Nonaktif$"), "$<1> - Inactive", "$<1> - \ube44\ud65c\uc131"],
+[new RegExp("^(.*?) \\(nonaktif\\)$"), "$<1> (inactive)", "$<1> (\ube44\ud65c\uc131)"],
 [new RegExp("^([\\d.,]+) style memiliki proses di departemen SUPPLIER / KEDATANGAN / tanpa departemen$"), "$<1> styles have processes in the SUPPLIER / KEDATANGAN / no department", "SUPPLIER / KEDATANGAN / \ubd80\uc11c \uc5c6\uc74c\uc5d0 \uacf5\uc815\uc774 \uc788\ub294 \uc2a4\ud0c0\uc77c $<1>\uac1c"],
 [new RegExp("^Style tersebut tidak ditampilkan di Persentase Proses / Cycle Time dan menunggu dihapus dari database \\(([\\d.,]+) style, ([\\d.,]+) proses\\)\\.$"), "These styles are not shown in Process / Cycle Time Percentage and are waiting to be deleted from the database ($<1> styles, $<2> processes).", "\ud574\ub2f9 \uc2a4\ud0c0\uc77c\uc740 \uacf5\uc815 / \uc0ac\uc774\ud074 \ud0c0\uc784 \ube44\uc728\uc5d0 \ud45c\uc2dc\ub418\uc9c0 \uc54a\uc73c\uba70 \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc0ad\uc81c \ub300\uae30 \uc911\uc785\ub2c8\ub2e4 (\uc2a4\ud0c0\uc77c $<1>\uac1c, \uacf5\uc815 $<2>\uac1c)."],
 [new RegExp("^([\\d.,]+) style sudah punya Observasi CT Supply sehingga tidak dihapus: (.*?)\\.$"), "$<1> styles already have Supply CT Observations and are not deleted: $<2>.", "\uc2a4\ud0c0\uc77c $<1>\uac1c\ub294 \uc774\ubbf8 \uc11c\ud50c\ub77c\uc774 CT \uad00\uce21\uc774 \uc788\uc5b4 \uc0ad\uc81c\ub418\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4: $<2>."],
 [new RegExp("^Seluruh Master Proses Supply dari ([\\d.,]+) style berikut \\(([\\d.,]+) proses, semua departemen\\) beserta data style \\& gambarnya akan dihapus permanen dari database\\.$"), "The entire Supply Process Master of the following $<1> styles ($<2> processes, all departments) including style data & images will be permanently deleted from the database.", "\ub2e4\uc74c \uc2a4\ud0c0\uc77c $<1>\uac1c\uc758 \uc11c\ud50c\ub77c\uc774 \uacf5\uc815 \ub9c8\uc2a4\ud130 \uc804\uccb4(\uacf5\uc815 $<2>\uac1c, \ubaa8\ub4e0 \ubd80\uc11c)\uc640 \uc2a4\ud0c0\uc77c \ub370\uc774\ud130 \ubc0f \uc774\ubbf8\uc9c0\uac00 \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc601\uad6c \uc0ad\uc81c\ub429\ub2c8\ub2e4."],
-[new RegExp("^Hapus ([\\d.,]+) style dari database\\?$"), "Delete $<1> styles from the database?", "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc2a4\ud0c0\uc77c $<1>\uac1c\ub97c \uc0ad\uc81c\ud558\uc2dc\uaca0\uc2b5\ub2c8\uae4c?"],
-[new RegExp("^Hapus (.*?) Style$"), "Delete $<1> Styles", "\uc2a4\ud0c0\uc77c $<1>\uac1c \uc0ad\uc81c"],
 [new RegExp("^([\\d.,]+) style dan prosesnya dihapus dari database\\.$"), "$<1> styles and their processes were deleted from the database.", "\uc2a4\ud0c0\uc77c $<1>\uac1c\uc640 \ud574\ub2f9 \uacf5\uc815\uc774 \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc0ad\uc81c\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
 [new RegExp("^([\\d.,]+) style dan ([\\d.,]+) proses dihapus dari database\\.$"), "$<1> styles and $<2> processes were deleted from the database.", "\uc2a4\ud0c0\uc77c $<1>\uac1c\uc640 \uacf5\uc815 $<2>\uac1c\uac00 \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc0ad\uc81c\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
 [new RegExp("^([\\d.,]+) style dan ([\\d.,]+) proses dihapus dari database\\. ([\\d.,]+) style dilewati karena sudah punya Observasi CT Supply\\.$"), "$<1> styles and $<2> processes were deleted from the database. $<3> styles were skipped because they already have Supply CT Observations.", "\uc2a4\ud0c0\uc77c $<1>\uac1c\uc640 \uacf5\uc815 $<2>\uac1c\uac00 \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc0ad\uc81c\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \uc2a4\ud0c0\uc77c $<3>\uac1c\ub294 \uc11c\ud50c\ub77c\uc774 CT \uad00\uce21\uc774 \uc788\uc5b4 \uac74\ub108\ub6f0\uc5c8\uc2b5\ub2c8\ub2e4."],
@@ -30650,10 +30855,40 @@ RULES_X = [
 (function () {
   'use strict';
   var KEY = 'smartie_lang';
-  var LANGS = ['id', 'en', 'ko'];
+  if (typeof FRAG !== 'undefined') FRAG.push([' # dtk)', ' # sec)', ' #\ucd08)']);   // daftar proses di layout: (Nama, 34 dtk)
+  var LANGS = ['id', 'en', 'ko', 'zh', 'vi'];
   var MAPS = { en: EN, ko: KO };
   var lang = 'id';
   try { var sv = localStorage.getItem(KEY); if (LANGS.indexOf(sv) > -1) lang = sv; } catch (e) {}
+  /* CN & VN: kamus di berkas terpisah (js/bahasa-cn-vn.js), dimuat hanya saat dipakai. Kuncinya teks EN; yang belum ada memakai teks EN. */
+  var CNVN_SRC = 'js/bahasa-cn-vn.js', CNVN = null, cnvnTunggu = null;
+  var CNVN_TETAP = {
+    zh: { sisa: function (n) { return '剩余尝试次数：' + n + '。'; }, kunci: function (n) { return '尝试次数过多。请' + n + '秒后再试。'; } },
+    vi: { sisa: function (n) { return 'Số lần thử còn lại: ' + n + '.'; }, kunci: function (n) { return 'Đã thử quá nhiều lần. Thử lại sau ' + n + ' giây.'; } }
+  };
+  function perluCnvn(l) { return l === 'zh' || l === 'vi'; }
+  function susunCnvn() {
+    var D = window.SMARTIE_CNVN;
+    if (!D || CNVN) return !!CNVN;
+    CNVN = {};
+    ['zh', 'vi'].forEach(function (l, li) {
+      var t = CNVN[l] = Object.create(null), m = {}, k;
+      for (var i = 0; i < D.en.length; i++) t[D.en[i]] = D[l][i];
+      for (k in EN) if (Object.prototype.hasOwnProperty.call(EN, k)) m[k] = D.id[k] ? D.id[k][li] : (t[EN[k]] || EN[k]);
+      MAPS[l] = m;
+    });
+    return true;
+  }
+  function muatCnvn(cb) {
+    if (susunCnvn()) { cb(true); return; }
+    if (cnvnTunggu) { cnvnTunggu.push(cb); return; }
+    cnvnTunggu = [cb];
+    var el = document.createElement('script'), selesai = function () { var q = cnvnTunggu; cnvnTunggu = null; var ok = susunCnvn(); if (!ok) el.remove(); q.forEach(function (f) { f(ok); }); };
+    el.src = CNVN_SRC; el.onload = selesai; el.onerror = selesai;
+    document.head.appendChild(el);
+  }
+  if (perluCnvn(lang) && !window.SMARTIE_CNVN && document.readyState === 'loading') document.write('<script src="' + CNVN_SRC + '"><\/script>');
+  function pilih(l, en, ko) { return l === 'en' ? en : l === 'ko' ? ko : (CNVN && CNVN[l][en]) || en; }
 
   var textState = new WeakMap();   // text node -> {orig, tr}
   var attrState = new WeakMap();   // element -> {attr: {orig, tr}}
@@ -30719,6 +30954,8 @@ RULES_X = [
     });
     return s.replace(DATE_RE, function (_, d, m, y) {
       if (l === 'ko') return y + '. ' + MON[m] + '. ' + (+d) + '.';
+      if (l === 'zh') return y + '年' + MON[m] + '月' + (+d) + '日';
+      if (l === 'vi') return ('0' + d).slice(-2) + '/' + ('0' + MON[m]).slice(-2) + '/' + y;
       return d + ' ' + (MON_EN[m] || m) + ' ' + y;
     });
   }
@@ -30752,7 +30989,7 @@ RULES_X = [
       F[i].re.lastIndex = 0;
       if (!F[i].re.test(out)) continue;
       F[i].re.lastIndex = 0;
-      var tpl = l === 'en' ? F[i].en : F[i].ko;
+      var tpl = pilih(l, F[i].en, F[i].ko);
       out = out.replace(F[i].re, function () {
         var a = arguments, lead = a[1], nums = [];
         for (var j = 2; j < a.length - 2; j++) if (typeof a[j] === 'string') nums.push(a[j]);
@@ -30766,7 +31003,7 @@ RULES_X = [
   }
 
   /* Terjemah satu string: cocok persis, lalu per kalimat */
-  var TR_CACHE = { en: new Map(), ko: new Map() };
+  var TR_CACHE = { en: new Map(), ko: new Map(), zh: new Map(), vi: new Map() };
   function tr(s, l) {
     var m = MAPS[l];
     if (!m) return null;
@@ -30802,29 +31039,34 @@ RULES_X = [
       for (var i = 0; i < parts.length; i++) {
         var p = parts[i];
         var pr = /^Percobaan tersisa (\d+) kali\.$/.exec(p);
-        if (pr) { out.push(l === 'en' ? 'Attempts remaining: ' + pr[1] + '.' : '\ub0a8\uc740 \uc2dc\ub3c4: ' + pr[1] + '\ud68c.'); ok = true; continue; }
+        if (pr) { out.push(CNVN_TETAP[l] ? CNVN_TETAP[l].sisa(pr[1]) : l === 'en' ? 'Attempts remaining: ' + pr[1] + '.' : '\ub0a8\uc740 \uc2dc\ub3c4: ' + pr[1] + '\ud68c.'); ok = true; continue; }
         var tp = trOne(m, p, l);
+        for (var q = Math.min(parts.length, i + 5); tp == null && q > i + 1; q--) {
+          tp = trOne(m, parts.slice(i, q).join(' '), l);
+          if (tp != null) i = q - 1;
+        }
         if (tp == null) tp = byRule(p, l);
         if (tp == null) tp = byFrag(p, l);
         if (tp != null) { out.push(tp); ok = true; } else out.push(p);
       }
-      if (ok) return out.join(' ');
+      if (ok) return l === 'zh' ? out.join(' ').replace(/([。！？]) /g, '$1') : out.join(' ');
     }
     var lk = /^Terlalu banyak percobaan\. Coba lagi dalam (\d+) detik\.$/.exec(k);
-    if (lk) return l === 'en' ? 'Too many attempts. Try again in ' + lk[1] + ' seconds.' : '\uc2dc\ub3c4 \ud69f\uc218\uac00 \ub108\ubb34 \ub9ce\uc2b5\ub2c8\ub2e4. ' + lk[1] + '\ucd08 \ud6c4\uc5d0 \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.';
+    if (lk) return CNVN_TETAP[l] ? CNVN_TETAP[l].kunci(lk[1]) : l === 'en' ? 'Too many attempts. Try again in ' + lk[1] + ' seconds.' : '\uc2dc\ub3c4 \ud69f\uc218\uac00 \ub108\ubb34 \ub9ce\uc2b5\ub2c8\ub2e4. ' + lk[1] + '\ucd08 \ud6c4\uc5d0 \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.';
     return byFrag(k, l);
   }
   function byRule(k, l, depth) {
     for (var r = 0; r < RULES.length; r++) {
       var mm = RULES[r][0].exec(k);
       if (mm) {
-        var tpl = l === 'en' ? RULES[r][1] : RULES[r][2];
+        var tpl = pilih(l, RULES[r][1], RULES[r][2]);
         var res = tpl.replace(/\$<(\d+)>|\$(\d)/g, function (_, d2, d1) {
           var d = d2 || d1;
           var v = mm[+d] == null ? '' : mm[+d];
           var tv = v && v !== k ? tr(v, l) : null;   // bagian dalam (cth: nama menu / pesan error) ikut diterjemahkan
-          return tv != null ? tv : v;
+          return tv != null ? keepSpace(v, tv) : v;
         });
+        if (l === 'zh') res = res.replace(/([。！？，：；）]) +/g, '$1');
         if (res !== k) return res;
       }
     }
@@ -30925,13 +31167,23 @@ RULES_X = [
     }
   }
 
+  var minta = null;
+  function atributLang(l) { return l === 'zh' ? 'zh-CN' : l; }
   window.getLang = function () { return lang; };
   window.__i18nTr = tr;
   window.setLang = function (l) {
     if (LANGS.indexOf(l) < 0) return;
+    minta = l;
+    if (perluCnvn(l) && !susunCnvn()) {
+      muatCnvn(function (ok) {
+        if (minta !== l) return;   // sudah memilih bahasa lain selagi menunggu
+        if (ok) window.setLang(l); else if (window.toast) window.toast('error', 'Bahasa ini belum bisa dimuat. Periksa koneksi lalu coba lagi.');
+      });
+      return;
+    }
     lang = l;
     try { localStorage.setItem(KEY, l); } catch (e) {}
-    document.documentElement.setAttribute('lang', l === 'ko' ? 'ko' : l);
+    document.documentElement.setAttribute('lang', atributLang(l));
     document.documentElement.setAttribute('data-lang-active', l);
     run(document.body);
     syncButtons();
@@ -30948,13 +31200,16 @@ RULES_X = [
   window.t = function (s) { if (lang === 'id') return s; var t = tr(s, lang); return t == null ? s : t; };
 
   function init() {
-    document.documentElement.setAttribute('lang', lang);
+    if (perluCnvn(lang) && !susunCnvn()) { var tunda = lang; lang = 'id'; setTimeout(function () { if (!minta) window.setLang(tunda); }, 0); }
+    document.documentElement.setAttribute('lang', atributLang(lang));
     document.documentElement.setAttribute('data-lang-active', lang);
     run(document.body);
     syncButtons();
     obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-lang]');
+      var b = e.target.closest && e.target.closest('[data-lang]'), sg = document.querySelector('.lang-seg-sm');
+      if (sg && b && sg.contains(b) && window.matchMedia('(max-width: 640px)').matches && !sg.classList.contains('buka')) { e.preventDefault(); sg.classList.add('buka'); return; }
+      if (sg) sg.classList.remove('buka');
       if (b) { e.preventDefault(); window.setLang(b.getAttribute('data-lang')); }
     });
   }

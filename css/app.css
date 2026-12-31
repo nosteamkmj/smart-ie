@@ -320,7 +320,7 @@
   .ak-t thead th.ak-gh { height: 30px; padding: 0 8px; text-align: center; vertical-align: middle; border-left: 1px solid var(--border); border-right: 1px solid var(--border); color: var(--primary); white-space: nowrap; }
   .ak-t thead th.ak-h { padding: 10px 0; text-align: center; }
   .ak-h span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1.2; color: var(--text); }
-  html[data-lang-active="ko"] .ak-h span { transform: none; letter-spacing: .04em; }
+  html[data-lang-active="ko"] .ak-h span, html[data-lang-active="zh"] .ak-h span { transform: none; letter-spacing: .04em; }
   .ak-t .ak-u { position: sticky; left: 0; z-index: 2; min-width: 330px; max-width: 360px; border-right: 1px solid var(--border); }
   .ak-t thead .ak-u { z-index: 5; padding-left: 16px; }
   .ak-nama { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 6px 12px 6px 16px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; color: var(--text); }
@@ -509,6 +509,8 @@
   .modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px 14px; border-bottom: 1px solid var(--border); background: #F7FAF8; }
   .modal-body { padding: 20px 24px; }
   .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--border); background: #F7FAF8; position: sticky; bottom: 0; }
+  #sandi-wajib { z-index: 85; }
+  #sandi-wajib[hidden] { display: none; }
   .drawer-overlay { position: fixed; inset: 0; background: rgba(15,31,23,.4); z-index: 55; }
   .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 100vw); background: #fff; z-index: 56; display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(15,31,23,.18); animation: slideIn .2s ease-out; will-change: transform; }
   @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -537,7 +539,7 @@
   .print-sheet .tbl tbody td, .print-sheet .tbl tfoot td { padding: 6px 8px; }
 
   /* ---- Cycle Time Report & Layout Report (format Excel Kanindo) ---- */
-  .ctr-sheet { min-width: 980px; color: #111; font-size: 11.5px; }
+  .ctr-sheet { min-width: 1080px; color: #111; font-size: 11.5px; }
   .ctr-title { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; margin-bottom: 8px; }
   .ctr-title img { height: 40px; width: auto; object-fit: contain; }
   .ctr-title .t1 { text-align: center; font-weight: 700; font-size: 12px; }
@@ -560,6 +562,7 @@
   .ctr-tbl th, .ctr-tbl td { border: 1px solid #111; padding: 3px 5px; font-size: 10.5px; vertical-align: middle; }
   .ctr-tbl thead th { background: #C9C9C9; font-weight: 800; text-align: center; font-size: 9.5px; line-height: 1.15; overflow-wrap: anywhere; }
   .ctr-tbl td.b, .ctr-tbl tfoot td { font-weight: 700; }
+  .ctr-tbl td.ctr-msn { text-align: center; font-size: 9.5px; line-height: 1.2; overflow-wrap: anywhere; }
   .ctr-tbl tfoot td { background: #F2F2F2; }
   .ctr-sub { padding: 0 !important; text-align: center; }
   .ctr-sub span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 800; font-size: 10.5px; letter-spacing: .05em; white-space: nowrap; display: inline-block; padding: 6px 0; }
@@ -714,7 +717,15 @@
   .lang-seg button.active { background: #006B28; color: #fff; }
   .lang-seg-sm button { padding: 0 9px; min-height: 30px; font-size: 11px; }
   @media (pointer: coarse) { .lang-seg button { min-height: 40px; } .lang-seg-sm button { min-height: 38px; } }
+  @media (max-width: 640px) {
+    .lang-seg-sm:not(.buka) button:not(.active) { display: none; }
+    .lang-seg-sm:not(.buka) button.active { border-left: 0; background: #fff; color: #006B28; padding: 0 10px; }
+    .lang-seg-sm:not(.buka) button.active::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); }
+    .lang-seg-sm.buka button { padding: 0 8px; }
+  }
   html[data-lang-active="ko"] body { word-break: keep-all; }
+  html[data-lang-active="zh"] body { font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif; }
+  html[data-lang-active="vi"] body { font-family: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif; }
   .pp-grid { display: grid; grid-template-columns: 1fr 1fr 18px 1fr 1fr; gap: 6px; }
   .pp-h { text-align: center; font-weight: 800; font-size: 12px; letter-spacing: .08em; color: #14532D; padding: 4px 0; background: #EEF3F0; border-radius: 8px; }
   .pp-c { position: relative; text-align: left; min-height: 62px; border: 1px solid #C8D9CE; border-radius: 10px; padding: 5px 7px; background: #fff; font-size: 11px; line-height: 1.25; overflow: hidden; }
