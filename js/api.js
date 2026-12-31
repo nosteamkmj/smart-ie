@@ -80,7 +80,9 @@
       snapDb = db; clearTimeout(snapT);
       snapT = setTimeout(W.simpanSekarang, 400);
     },
-    simpanSekarang: function () { clearTimeout(snapT); if (!snapDb) return; var x = snapDb; snapDb = null; W.adaSnap = true; taruh({ snap: JSON.stringify(x), kotor: W.kotor }); },
+    simpanSekarang: function () { clearTimeout(snapT); if (!snapDb) return; var x = snapDb; snapDb = null; W.adaSnap = true; taruh({ snap: JSON.stringify(x), kotor: W.kotor, akun: { users: x.users, supDepts: x.supDepts } }); },
+    /** Daftar user terbaru, disimpan walau tabel lain tidak berubah (role & menu benar saat aplikasi dibuka lagi) */
+    simpanAkun: function (users, supDepts) { taruh({ akun: { users: users, supDepts: supDepts } }); },
     /** Semua tabel sudah pernah diunduh ke perangkat ini? */
     lengkap: function () { return TABEL.every(function (k) { return asli[k]; }); },
     /** Susun data dari tabel server yang tersimpan di perangkat */
@@ -111,11 +113,11 @@
     /** Data terakhir di perangkat (untuk tampil seketika / offline) */
     muat: function () {
       var tabel = TABEL;
-      return Promise.all([ambil('snap'), ambil('kotor')].concat(tabel.map(function (k) { return ambil('t_' + k); }))).then(function (r) {
-        tabel.forEach(function (k, i) { var x = r[i + 2]; if (x && x.v && x.j) asli[k] = x; });
+      return Promise.all([ambil('snap'), ambil('kotor'), ambil('akun')].concat(tabel.map(function (k) { return ambil('t_' + k); }))).then(function (r) {
+        tabel.forEach(function (k, i) { var x = r[i + 3]; if (x && x.v && x.j) asli[k] = x; });
         W.kotor = !!r[1];
         if (!r[0]) return null;
-        try { var db = JSON.parse(r[0]); W.adaSnap = true; return db; } catch (e) { return null; }
+        try { var db = JSON.parse(r[0]), ak = r[2]; W.adaSnap = true; if (ak && Array.isArray(ak.users) && ak.users.length) { db.users = ak.users; if (Array.isArray(ak.supDepts)) db.supDepts = ak.supDepts; } return db; } catch (e) { return null; }
       });
     }
   };

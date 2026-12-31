@@ -884,7 +884,7 @@
 
       <section id="sec-reward" class="section hidden" aria-labelledby="t-reward">
         <div class="page-head">
-          <div><div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-reward">Reward System</h1><span class="badge b-admin"><i data-lucide="lock" class="i-sm"></i>Khusus Super Admin</span></div>
+          <div><div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-reward">Reward System</h1><span class="badge b-admin"><i data-lucide="lock" class="i-sm"></i>Khusus Admin</span></div>
             <p class="text-[13px] muted mt-1 max-w-3xl">Penilaian mingguan PT. Kanindo Makmur Jaya (Jumat s/d Kamis, closing setiap Kamis).</p></div>
           <div class="flex flex-wrap items-end gap-2">
             <div class="field"><label for="rw-week">Periode Closing (Jumat-Kamis)</label><select id="rw-week" class="input" style="min-width:230px" onchange="window.rwPickWeek(this.value)"></select></div>
@@ -952,22 +952,17 @@
       <section id="sec-users" class="section hidden" aria-labelledby="t-users">
         <div class="text-sm muted mb-2 flex items-center gap-2"><span class="bk-plant">Plant</span><i data-lucide="chevron-right" class="i-sm"></i>Pengaturan Sistem<i data-lucide="chevron-right" class="i-sm"></i><span class="font-semibold text-[#006B28]">Manajemen User</span></div>
         <div class="page-head">
-          <div class="flex flex-wrap items-center gap-3"><h1 class="h1" id="t-users">Manajemen Pengguna &amp; Hak Akses</h1><span class="pill !bg-[#E4EDE7] text-[13px]"><span class="w-2 h-2 rounded-full bg-[#22A447]"></span>Total <b id="us-total" class="tnum">0</b> Pengguna</span></div>
-          <button class="btn btn-primary btn-xl !text-base" onclick="window.openUserModal()"><i data-lucide="user-plus"></i>Tambah Pengguna Baru</button>
+          <div><h1 class="h1" id="t-users">Manajemen Pengguna &amp; Hak Akses</h1><p class="muted mt-1" id="us-lead"></p></div>
+          <button class="btn btn-primary" onclick="window.openUserModal()"><i data-lucide="user-plus" class="i-sm"></i>Tambah Pengguna Baru</button>
         </div>
-        <div id="us-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
-        <div class="card p-4 mt-4 flex flex-wrap gap-3 items-center">
-          <div class="input-icon flex-1 min-w-[240px]"><i data-lucide="search"></i><input id="us-q" class="input" placeholder="Cari nama lengkap, username, atau NIK" oninput="window.debounced('us',window.renderUsers)"></div>
-          <select id="us-role" class="input !w-auto" onchange="window.renderUsers()" aria-label="Filter role"><option value="">Semua Role (Admin, Observer, Viewer)</option><option>Admin</option><option>Observer</option><option>Viewer</option></select>
-          <select id="us-status" class="input !w-auto" onchange="window.renderUsers()" aria-label="Filter status"><option value="">Semua Status (Aktif &amp; Nonaktif)</option><option value="1">Aktif</option><option value="0">Nonaktif</option></select>
-          <span id="us-chips" class="flex gap-2 flex-wrap w-full"></span>
+        <div class="ak-bar">
+          <div class="ak-tabs" id="us-tabs" role="group" aria-label="Filter role"></div>
+          <div class="input-icon flex-1 min-w-[220px]"><i data-lucide="search"></i><input id="us-q" class="input" placeholder="Cari nama lengkap, username, atau NIK" oninput="window.debounced('us',window.renderUsers)"></div>
+          <select id="us-status" class="input !w-auto" onchange="window.renderUsers()" aria-label="Filter status"><option value="">Aktif &amp; Nonaktif</option><option value="1">Aktif</option><option value="0">Nonaktif</option></select>
         </div>
-        <div class="card mt-4"><div class="tbl-wrap" id="us-table"></div><div class="flex flex-wrap items-center justify-between gap-3 p-4 border-t border-[#EEF3F0]" id="us-pager"></div></div>
-        <div class="card-dark p-6 mt-5 flex flex-wrap items-center gap-5">
-          <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background:#172A20"><i data-lucide="shield-check" style="color:#4ADE80"></i></div>
-          <div class="flex-1 min-w-[260px]"><h3 class="text-[18px] font-semibold">Kebijakan Otentikasi &amp; Akses</h3><p class="text-[14px] mt-1" style="color:#9DB8A8">Kata sandi disimpan sebagai hash SHA-256. Setiap aksi di server memeriksa role pengguna, dan akun nonaktif langsung kehilangan akses pada permintaan berikutnya.</p></div>
-          
-        </div>
+        <div class="card ak-card"><div class="ak-wrap scroll-thin" id="us-table"></div><div class="ak-kaki" id="us-kaki"></div></div>
+        <div class="ak-list" id="us-list"></div>
+        <div class="ak-simpan hidden" id="us-simpan" role="status"><p id="us-simpan-t"></p><button type="button" class="btn btn-ghost btn-sm" onclick="window.akBatal()">Batalkan</button><button type="button" class="btn btn-primary btn-sm" onclick="window.akSimpan()">Simpan akses</button></div>
       </section>
       <footer class="no-print text-center text-[12px] muted2 mt-10 pb-6 cr-line" data-copyright data-no-i18n translate="no">&copy; 2026 <a href="mailto:azka.latif@ptkmj.com" target="_blank" rel="noopener" class="cr-author" title="azka.latif@ptkmj.com">Azka Latif Noor</a> - Industrial Engineering PT Kanindo Makmur Jaya</footer>
     </main>

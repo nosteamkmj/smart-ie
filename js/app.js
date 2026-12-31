@@ -939,7 +939,7 @@ window.OFFLINE_FNS = {
   setCtFinal: 'Status CT final', saveReportMeta: 'Parameter laporan', saveLayout: 'Layout', moveLayoutPositions: 'Posisi layout',
   saveLine: 'Master line', saveProcess: 'Master proses', reorderProcesses: 'Urutan proses', deleteProcesses: 'Hapus proses', importProcesses: 'Import proses',
   saveStyle: 'Style', renameStyle: 'Ganti kode style', uploadStyleImage: 'Gambar style', saveMesin: 'Tipe mesin', deleteMesin: 'Hapus tipe mesin',
-  importMesin: 'Import tipe mesin', replaceMesinRefs: 'Ganti tipe mesin', saveUser: 'Pengguna', deleteUser: 'Hapus pengguna', setUserAccess: 'Akses menu',
+  importMesin: 'Import tipe mesin', replaceMesinRefs: 'Ganti tipe mesin', saveUser: 'Pengguna', deleteUser: 'Hapus pengguna', setUserAccess: 'Akses menu', setUsersAccess: 'Akses menu',
   processLineMutasi: 'Mutasi line', updateMutasi: 'Mutasi line', deleteRecordsBatch: 'Hapus data', supSaveRawSession: 'Observasi CT Supply', setSupCtFinal: 'Status CT final Supply', supSaveKet: 'Keterangan laporan Supply', supSaveMp: 'MP Calculation'
 };
 window.OUTBOX_KEY = 'smartie_outbox_v1';
@@ -1230,7 +1230,7 @@ window.webTerapkan = function (data, n0, santai) {
   var s = window.appState, WEB = window.SMARTIE_WEB, g = WEB.gabung(data);
   if (g.sama) {   // tidak ada tabel yang berubah
     var x = window.normalizeDb({ users: g.db.users, supDepts: g.db.supDepts, settings: g.db.settings });
-    s.db.users = x.users; s.db.supDepts = x.supDepts; s.lastSync = new Date();
+    s.db.users = x.users; s.db.supDepts = x.supDepts; s.lastSync = new Date(); WEB.simpanAkun(x.users, x.supDepts);
     window.reindex(); window.applyNavAccess(); window.updateNotif();
     return;
   }
@@ -1277,7 +1277,7 @@ window.SECTION_TITLES = {
   perf: 'Performa Karyawan', mutasi: 'Mutasi Line', users: 'Manajemen User'
 };
 /* Akses menu per user: ACCESS = bawaan per role; MENU_MAX = menu yang boleh diberikan Super Admin per role */
-window.MENU_ORDER = ['dashboard', 'master', 'stopwatch', 'layout', 'report', 'bank', 'obs_sup', 'rep_sup', 'bank_sup', 'dpo', 'prod', 'perf', 'mutasi', 'users'];
+window.MENU_ORDER = ['dashboard', 'master', 'stopwatch', 'layout', 'report', 'bank', 'obs_sup', 'rep_sup', 'bank_sup', 'dpo', 'prod', 'reward', 'perf', 'mutasi', 'users'];
 window.MENU_MAX = {
   Admin: window.MENU_ORDER.slice(),
   Observer: ['dashboard', 'master', 'stopwatch', 'layout', 'report', 'dpo', 'prod', 'bank', 'obs_sup', 'rep_sup', 'bank_sup', 'perf'],
@@ -1305,6 +1305,9 @@ window.isSuperAdmin = function (u) {
   var un = String((u && u.Username) || '').toLowerCase();
   return !!(u && u.Role === 'Admin' && (window.superAdminList().indexOf(un) > -1 || window.ownerList().indexOf(un) > -1));
 };
+window.ROLE_LEVELS = ['Owner', 'Super Admin', 'Admin', 'Observer', 'Viewer'];
+/** Role yang ditampilkan: Owner / Super Admin = Admin dengan status khusus */
+window.levelOf = function (u) { return window.isOwner(u) ? 'Owner' : window.isSuperAdmin(u) ? 'Super Admin' : u.Role; };
 /** Menu efektif user: Super Admin semua; Menu_Akses kosong = bawaan role; selain itu daftar pilihan (dibatasi MENU_MAX role) */
 window.userMenus = function (u) {
   if (!u) return [];
@@ -1327,7 +1330,6 @@ window.MENU_ALIAS = { pct_proc: 'rep_sup', pct_ct: 'rep_sup', mp_sup: 'rep_sup' 
 window.canAccess = function (sec) {
   if (window.MENU_ALIAS[sec]) return window.canAccess(window.MENU_ALIAS[sec]);
   var u = window.meUser();
-  if (sec === 'reward') return !!(u && window.isSuperAdmin(u));   // Reward System: khusus Super Admin ke atas
   return !!(u && window.ACCESS[sec] && window.userMenus(u).indexOf(sec) > -1);
 };
 window.NAV_GROUPS = {
@@ -2372,7 +2374,7 @@ window.dashLow3D = function (rank, group) {
 };
 window.dashRenderReward = function () {
   var el = window.$id('dash-rw'); if (!el) return;
-  if (!window.isSuperAdmin()) { el.classList.add('hidden'); return; }
+  if (!window.canAccess('reward')) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   var X = window.rw, E = window.esc;
   var grpSel = '<label class="pill !bg-[#F2F7F4] border border-[#E2EBE5]"><span class="label-caps">Grup Produksi</span><select class="bg-transparent font-semibold text-sm outline-none cursor-pointer" onchange="window.dashRwGrp=this.value;window.dashRenderReward()">' +
@@ -2518,7 +2520,7 @@ window.dashRenderGender = function () {
 window.dashRenderExtra = function () {
   try { window.dashRenderGender(); } catch (e) { console.warn('dashGender', e); }
   try {
-    if (window.isSuperAdmin() && !window.rw.loaded && !window.rw.loading) window.rwReload();
+    if (window.canAccess('reward') && !window.rw.loaded && !window.rw.loading) window.rwReload();
     window.dashRenderReward();
   } catch (e) { console.warn('dashReward', e); }
 };
@@ -13314,58 +13316,8 @@ window.renderMutasiHistory = function (resetPage) {
 };
 
 /* =================================== USERS ================================ */
-
-window.usPage = function (p) { window.appState.ui.us.page = p; window.renderUsers(); };
-
-window.renderUsers = function () {
-  var s = window.appState, ui = s.ui.us, users = window.liveUsers();
-  var act = users.filter(function (u) { return u.Status; });
-  var cnt = function (r) { return users.filter(function (u) { return u.Role === r; }).length; };
-  var nSuper = users.filter(function (u) { return window.isSuperAdmin(u); }).length, iAmSuper = window.isSuperAdmin(), iAmOwner = window.isOwner();
-  window.$id('us-total').textContent = users.length;
-  window.$id('us-kpis').innerHTML =
-    '<div class="card p-5"><div class="flex justify-between"><span class="label-caps">Status Ketersediaan</span><i data-lucide="shield-check" class="i-sm text-[#006B28]"></i></div><div class="flex items-baseline gap-2 mt-3"><span class="big-num tnum">' + act.length + '</span><span class="muted">/ ' + users.length + ' aktif</span><span class="ml-auto text-[13px] font-semibold text-[#006B28]">' + window.fmt1(users.length ? act.length / users.length * 100 : 0) + '% operasional</span></div><div class="progress mt-4"><span style="width:' + (users.length ? act.length / users.length * 100 : 0) + '%"></span></div></div>' +
-    '<div class="card-dark p-5"><div class="flex justify-between"><span class="label-caps" style="color:#9DB8A8">Role Admin</span><i data-lucide="shield-check" class="i-sm" style="color:#818CF8"></i></div><div class="flex items-baseline gap-2 mt-3"><span class="big-num tnum">' + cnt('Admin') + '</span><span style="color:#9DB8A8">akun</span><span class="ml-auto badge" style="background:#172A20;color:#EAFBF1">Full Privilege</span></div><p class="text-[13px] mt-2" style="color:#9DB8A8">Konfigurasi master, user, mutasi &amp; edit raw data</p>' + (nSuper ? '<p class="text-[12.5px] mt-1 flex items-center gap-1.5" style="color:#C7D2FE"><i data-lucide="crown" class="i-sm"></i><span>' + nSuper + ' Super Admin</span></p>' : '') + '</div>' +
-    '<div class="card p-5"><div class="flex justify-between"><span class="label-caps">Role Observer</span><i data-lucide="timer" class="i-sm text-[#006B28]"></i></div><div class="flex items-baseline gap-2 mt-3"><span class="big-num tnum">' + cnt('Observer') + '</span><span class="muted">akun</span><span class="ml-auto text-[13px] font-semibold text-[#006B28]">Telemetry Field</span></div><p class="text-[13px] muted mt-2">Stopwatch live, layout alur &amp; laporan</p></div>' +
-    '<div class="card p-5"><div class="flex justify-between"><span class="label-caps">Role Viewer</span><i data-lucide="eye" class="i-sm"></i></div><div class="flex items-baseline gap-2 mt-3"><span class="big-num tnum">' + cnt('Viewer') + '</span><span class="muted">akun</span><span class="ml-auto badge b-gray">Audit &amp; Manajerial</span></div><p class="text-[13px] muted mt-2">Dashboard, report &amp; bank data</p></div>';
-  var q = window.$id('us-q').value.trim().toLowerCase(), r = window.$id('us-role').value, st = window.$id('us-status').value;
-  window.$id('us-chips').innerHTML = ['Admin', 'Observer', 'Viewer'].map(function (x) {
-    return '<button class="badge ' + (r === x ? 'b-' + x.toLowerCase() : 'b-gray') + ' !py-1.5 cursor-pointer" onclick="document.getElementById(\'us-role\').value=\'' + (r === x ? '' : x) + '\';window.renderUsers()" aria-pressed="' + (r === x) + '"><span class="dot"></span>' + x + ': ' + cnt(x) + '</button>';
-  }).join('');
-  var list = users.filter(function (u) {
-    if (r && u.Role !== r) return false;
-    if (st === '1' && !u.Status) return false;
-    if (st === '0' && u.Status) return false;
-    return !q || (u.Nama_Lengkap + ' ' + u.Username + ' ' + (u.NIP || '')).toLowerCase().indexOf(q) > -1;
-  }).sort(function (a, b) { return ({ Admin: 0, Observer: 1, Viewer: 2 })[a.Role] - ({ Admin: 0, Observer: 1, Viewer: 2 })[b.Role] || a.Nama_Lengkap.localeCompare(b.Nama_Lengkap); });
-  var size = window.APP.pageSize, pages = Math.max(1, Math.ceil(list.length / size));
-  if (ui.page > pages) ui.page = pages;
-  var pl = list.slice((ui.page - 1) * size, ui.page * size);
-  var me = s.currentUser.User_ID;
-  window.$id('us-table').innerHTML = !pl.length ? '<div class="empty">Tidak ada pengguna yang cocok.</div>' :
-    '<table class="tbl"><thead><tr><th>Pengguna</th><th>Username Login</th><th>Peran / Role</th><th>Penugasan Lini / Divisi</th><th>Status Akun</th><th>Login Terakhir</th><th class="r">Aksi</th></tr></thead><tbody>' +
-    pl.map(function (u) {
-      var sup = window.isSuperAdmin(u), own = window.isOwner(u), roleCls = own ? 'b-owner' : sup ? 'b-super' : u.Role === 'Admin' ? 'b-admin' : u.Role === 'Observer' ? 'b-observer' : 'b-viewer';
-      var mine = window.userMenus(u), custom = !sup && String(u.Menu_Akses || '').trim() !== '';
-      var lock = own && !iAmOwner ? ' disabled title="Hanya Owner yang dapat mengubah akun Owner"' : sup && !iAmSuper ? ' disabled title="Hanya Super Admin yang dapat mengubah akun Super Admin"' : '';
-      var menuTxt = sup ? 'Semua menu' : (custom ? mine.length + ' / ' + window.MENU_ORDER.length + ' menu' : 'Menu bawaan role');
-      var assign = u.Role === 'Observer' ? window.assignSummary(u.Penugasan) : window.esc(u.Penugasan || '-');
-      return '<tr class="' + (u.Status ? '' : 'row-off') + '">' +
-        '<td><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white" style="background:' + (u.Status ? window.avatarColor(u.User_ID) : '#CBD5E1') + '">' + window.initials(u.Nama_Lengkap) + '</span><div><div class="font-semibold">' + window.esc(u.Nama_Lengkap) + (u.User_ID === me ? ' <span class="badge b-green !text-[10px]">Anda</span>' : '') + '</div><div class="text-[12.5px] muted">NIK: ' + window.esc(u.NIP || '-') + '</div></div></div></td>' +
-        '<td class="font-mono text-[13px]">' + window.esc(u.Username) + '</td>' +
-        '<td><span class="badge ' + roleCls + '"><i data-lucide="' + (sup ? 'crown' : u.Role === 'Admin' ? 'shield-check' : u.Role === 'Observer' ? 'timer' : 'eye') + '" class="i-sm"></i>' + (own ? 'OWNER' : sup ? 'Super Admin' : u.Role) + '</span>' +
-          '<div class="text-[11.5px] mt-1 ' + (custom ? 'font-semibold text-[#B45309]' : 'muted') + '" title="' + window.esc(mine.map(function (k) { return window.trNow(window.SECTION_TITLES[k]); }).join(', ')) + '">' + menuTxt + '</div></td>' +
-        '<td class="max-w-[220px]">' + (assign || '-') + '</td>' +
-        '<td>' + (u.Status ? '<span class="badge b-green"><span class="dot"></span>Aktif</span>' : '<span class="badge b-gray"><span class="dot"></span>Nonaktif</span>') + '</td>' +
-        '<td class="tnum whitespace-nowrap">' + (u.Login_Terakhir ? window.fmtDateTime(u.Login_Terakhir) : '<span class="muted2">Belum pernah</span>') + '</td>' +
-        '<td class="r whitespace-nowrap">' + (iAmSuper && (!own || iAmOwner) ? '<button class="btn btn-ghost btn-icon btn-sm" onclick="window.openUserAccess(\'' + window.jsq(u.User_ID) + '\')" aria-label="Akses menu ' + window.esc(u.Nama_Lengkap) + '" title="Atur akses menu"><i data-lucide="list-checks" class="i-sm text-[#4338CA]"></i></button>' : '') +
-          '<button class="btn btn-ghost btn-icon btn-sm" onclick="window.openUserModal(\'' + window.jsq(u.User_ID) + '\')" aria-label="Edit ' + window.esc(u.Nama_Lengkap) + '"' + lock + '><i data-lucide="pencil" class="i-sm"></i></button>' +
-          '<button class="btn btn-ghost btn-icon btn-sm" onclick="window.openResetPassword(\'' + window.jsq(u.User_ID) + '\')" aria-label="Reset kata sandi"' + lock + '><i data-lucide="key-round" class="i-sm"></i></button>' +
-          '<button class="btn btn-ghost btn-icon btn-sm" onclick="window.toggleUser(\'' + window.jsq(u.User_ID) + '\')" aria-label="' + (u.Status ? 'Nonaktifkan' : 'Aktifkan') + '" ' + (u.User_ID === me ? 'disabled title="Tidak dapat menonaktifkan akun sendiri"' : lock) + '><i data-lucide="' + (u.Status ? 'toggle-right' : 'toggle-left') + '" class="i-lg" style="color:' + (u.Status ? '#006B28' : '#94A3B8') + '"></i></button>' +
-          '<button class="btn btn-ghost btn-icon btn-sm" onclick="window.deleteUser(\'' + window.jsq(u.User_ID) + '\')" aria-label="Hapus ' + window.esc(u.Nama_Lengkap) + '" ' + (u.User_ID === me ? 'disabled title="Tidak dapat menghapus akun sendiri"' : (own ? 'disabled title="Akun Owner tidak dapat dihapus"' : sup ? 'disabled title="Akun Super Admin tidak dapat dihapus"' : '')) + '><i data-lucide="trash-2" class="i-sm text-[#B91C1C]"></i></button></td></tr>';
-    }).join('') + '</tbody></table>';
-  window.$id('us-pager').innerHTML = window.pagerHtml(list.length, ui.page, size, 'window.usPage');
-};
+/* Matriks akses: baris = user, kolom = menu (urutan sidebar). Klik kotak = buka/tutup menu, disimpan sekaligus.
+   Klik nama = panel satu user: role, menu, line, data akun, sandi, status. */
 
 /** Terjemahkan teks pendek sesuai bahasa aktif (untuk teks gabungan yang tidak bisa diterjemahkan otomatis) */
 window.trNow = function (x) {
@@ -13373,107 +13325,277 @@ window.trNow = function (x) {
   if (l === 'id' || !window.__i18nTr) return x;
   var r = window.__i18nTr(x, l); return r == null ? x : r;
 };
-/* ---------- Akses menu per user (khusus Super Admin) ---------- */
-window.openUserAccess = function (id) {
-  var s = window.appState, u = s.idx.user[id];
-  if (!u || !window.isSuperAdmin()) return;
-  if (window.isOwner(u) && !window.isOwner()) return;   // akun Owner hanya bisa diatur Owner
-  var E = window.esc, sup = window.isSuperAdmin(u), self = id === s.currentUser.User_ID;
-  var custom = String(u.Menu_Akses || '').trim() !== '', cur = window.userMenus(u);
-  window._uaId = id;
-  var icons = { dashboard: 'layout-grid', master: 'layers', stopwatch: 'timer', layout: 'workflow', report: 'chart-no-axes-combined', dpo: 'gauge', bank: 'database', perf: 'trophy', mutasi: 'arrow-left-right', users: 'users' };
-  window.openModal(
-    '<div class="modal-head"><div class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#EEF2FF]"><i data-lucide="list-checks" class="text-[#4338CA]"></i></div><div class="flex-1"><h2 class="h2">Akses Menu</h2><p class="text-[13px] muted">' + E(u.Nama_Lengkap) + ' (' + E(u.Username) + ') &middot; ' + E(u.Role) + '</p></div><button class="btn btn-ghost btn-icon" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>' +
-    '<div class="modal-body space-y-4"><div id="ua-alert" class="form-alert hidden" role="alert"></div>' +
-      (u.Role === 'Admin' ? '<label class="flex items-center justify-between gap-3 p-4 rounded-xl bg-[#EEF2FF] cursor-pointer"><span><span class="font-semibold block flex items-center gap-1.5"><i data-lucide="crown" class="i-sm text-[#4338CA]"></i>Super Admin</span><span class="text-[13px] muted">Selalu mendapat semua menu dan berhak mengatur akses menu semua user.</span></span><input id="ua-super" type="checkbox" class="w-5 h-5 accent-[#4338CA]" onchange="window.uaSync()"' + (sup ? ' checked' : '') + (self && sup ? ' disabled title="Tidak dapat mencabut status Super Admin akun sendiri"' : '') + '></label>' : '') +
-      '<div id="ua-menus-box"><label class="flex items-center gap-2 font-semibold cursor-pointer mb-2"><input id="ua-def" type="checkbox" class="w-4 h-4 accent-[#006B28]" onchange="window.uaSync(true)"' + (custom ? '' : ' checked') + '>Pakai menu bawaan role ' + E(u.Role) + '</label>' +
-      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' + window.MENU_ORDER.map(function (k) {
-        var ok = (window.MENU_MAX[u.Role] || []).indexOf(k) > -1;
-        return '<label class="ua-item' + (ok ? '' : ' off') + '"><input type="checkbox" class="ua-m w-4 h-4 accent-[#006B28]" value="' + k + '"' + (cur.indexOf(k) > -1 ? ' checked' : '') + (ok ? '' : ' disabled data-na="1"') + ' onchange="window.uaSync()"><i data-lucide="' + icons[k] + '" class="i-sm"></i><span class="flex-1">' + E(window.SECTION_TITLES[k]) + (ok ? '' : '<span class="block text-[11.5px] muted font-normal">Tidak tersedia untuk role ' + E(u.Role) + '</span>') + '</span></label>';
-      }).join('') + '</div>' +
-      '<div class="flex flex-wrap items-center gap-2 mt-3"><button type="button" class="btn btn-soft btn-sm" onclick="window.uaAll(true)">Pilih semua</button><button type="button" class="btn btn-soft btn-sm" onclick="window.uaAll(false)">Kosongkan</button><span id="ua-count" class="text-[12.5px] muted ml-auto"></span></div>' +
-      '<p class="text-[12.5px] muted mt-3">Menu yang tidak dicentang disembunyikan dari sidebar user ini. Hak simpan tetap mengikuti role (mis. Viewer hanya bisa melihat). Perubahan berlaku saat user memuat ulang aplikasi.</p></div>' +
-    '</div><div class="modal-foot"><button type="button" class="btn btn-soft" onclick="window.closeModal()">Batal</button><button type="button" id="ua-save" class="btn btn-primary" onclick="window.uaSave(\'' + window.jsq(id) + '\')"><i data-lucide="save" class="i-sm"></i>Simpan Akses</button></div>', { width: 620 });
-  if (window.isOwner(u)) {   // Owner selalu Super Admin: centang terkunci
-    var oc = window.$id('ua-super');
-    if (oc) {
-      oc.checked = true; oc.disabled = true;
-      var ol = oc.closest('label');
-      if (ol) ol.insertAdjacentHTML('afterend', '<p class="text-[12.5px] mt-2 font-semibold text-[#92400E]">Akun OWNER: level tertinggi, selalu Super Admin dan tidak dapat dicabut.</p>');
-    }
-  }
-  window.uaSync();
+window.AK_GRUP = [
+  { nama: 'Umum', menu: ['dashboard', 'master'] },
+  { nama: 'IE Line', kolom: true, menu: ['stopwatch', 'layout', 'report', 'bank'] },
+  { nama: 'IE Supply', kolom: true, menu: ['obs_sup', 'rep_sup', 'bank_sup'] },
+  { nama: 'Analisis & Pengaturan', menu: ['dpo', 'prod', 'reward', 'perf', 'mutasi', 'users'] }
+];
+window.AK_ROLE = {
+  'Owner': 'Semua hak, termasuk database dan mengatur Owner lain.',
+  'Super Admin': 'Semua menu, dan mengatur akses user lain.',
+  'Admin': 'Mengelola data master, mutasi, dan user.',
+  'Observer': 'Merekam observasi CT dan mengatur layout.',
+  'Viewer': 'Hanya melihat dashboard dan laporan.'
 };
-window.uaAll = function (on) {
-  var d = window.$id('ua-def'); if (d) d.checked = false;
-  Array.prototype.forEach.call(document.querySelectorAll('.ua-m'), function (c) { if (!c.getAttribute('data-na')) c.checked = !!on; });
-  window.uaSync();
+window.ak = { ubah: {}, role: '' };   // ubah: {User_ID: [menu]} belum disimpan
+window.akBawaan = function (role) { return window.MENU_ORDER.filter(function (k) { return (window.ACCESS[k] || []).indexOf(role) > -1; }); };
+window.akUrut = function (a) { return window.MENU_ORDER.filter(function (k) { return a.indexOf(k) > -1; }); };
+window.akMenus = function (u) { return window.ak.ubah[u.User_ID] || window.akUrut(window.userMenus(u)); };
+window.akSet = function (u, menus) {
+  var m = window.akUrut(menus);
+  if (m.join() === window.akUrut(window.userMenus(u)).join()) delete window.ak.ubah[u.User_ID]; else window.ak.ubah[u.User_ID] = m;
 };
-window.uaSync = function (defToggled) {
-  var sup = window.$id('ua-super'), isSup = !!(sup && sup.checked), def = window.$id('ua-def');
-  var u = window.appState.idx.user[window._uaId];
-  if (defToggled && def.checked && u) {
-    var base = window.userMenus(Object.assign({}, u, { Menu_Akses: '', Username: '' }));
-    Array.prototype.forEach.call(document.querySelectorAll('.ua-m'), function (c) { c.checked = base.indexOf(c.value) > -1; });
-  }
-  if (isSup) Array.prototype.forEach.call(document.querySelectorAll('.ua-m'), function (c) { if (!c.getAttribute('data-na')) c.checked = true; });
-  var lockAll = isSup || def.checked;
-  Array.prototype.forEach.call(document.querySelectorAll('.ua-m'), function (c) { c.disabled = lockAll || !!c.getAttribute('data-na'); });
-  def.disabled = isSup;
-  window.$id('ua-menus-box').classList.toggle('opacity-60', isSup);
-  var n = document.querySelectorAll('.ua-m:checked').length;
-  window.$id('ua-count').textContent = isSup ? 'Super Admin: semua menu' : n + ' menu dipilih';
+/** Bentuk simpan: null = ikut bawaan role */
+window.akSimpanan = function (role, menus) { var m = window.akUrut(menus); return m.join() === window.akBawaan(role).join() ? null : m; };
+window.akAvatar = function (u, z) {
+  return '<span class="ak-av"' + (z ? ' style="width:' + z + 'px;height:' + z + 'px;' : ' style="') + 'background:' + (u.Status ? window.avatarColor(u.User_ID) : '#94A3B8') + '" aria-hidden="true" data-no-i18n>' + window.initials(u.Nama_Lengkap) + '</span>';
 };
-window.uaSave = function (id) {
-  var s = window.appState, u = s.idx.user[id], al = window.$id('ua-alert');
-  var supEl = window.$id('ua-super'), isSup = !!(supEl && supEl.checked), def = window.$id('ua-def').checked;
-  var menus = Array.prototype.map.call(document.querySelectorAll('.ua-m:checked'), function (c) { return c.value; });
-  if (!isSup && !def && !menus.length) { al.textContent = 'Pilih minimal satu menu.'; al.classList.remove('hidden'); return; }
-  var csv = isSup || def ? '' : menus.join(',');
-  var oldList = window.superAdminList(), un = String(u.Username).toLowerCase();
-  var newList = isSup ? (oldList.indexOf(un) > -1 ? oldList : oldList.concat([un])) : oldList.filter(function (x) { return x !== un; });
-  var setList = function (l) { s.settings = Object.assign({}, s.settings || {}, { superAdmins: l }); try { localStorage.setItem('ctie_settings', JSON.stringify(s.settings)); } catch (e) {} };
-  window.commit({
-    tables: ['users'],
-    apply: function () { setList(newList); s.db.users.forEach(function (x) { if (x.User_ID === id) x.Menu_Akses = csv; }); },
-    server: ['setUserAccess', id, isSup || def ? null : menus, isSup],
-    onServer: function (res) { if (res && res.superAdmins) setList(res.superAdmins); },
-    onRollback: function () { setList(oldList); window.afterDataChange(); },
-    success: 'Akses menu ' + u.Nama_Lengkap + ' disimpan.'
-  });
-  window.closeModal();
+window.akBadge = function (lv) {
+  var c = { 'Owner': ['b-owner', 'crown'], 'Super Admin': ['b-super', 'crown'], 'Admin': ['b-admin', 'shield-check'], 'Observer': ['b-observer', 'timer'], 'Viewer': ['b-viewer', 'eye'] }[lv];
+  return '<span class="badge ' + c[0] + '"><i data-lucide="' + c[1] + '" class="i-sm"></i>' + (lv === 'Owner' ? 'OWNER' : lv) + '</span>';
 };
 
+window.akGrupUser = function () {
+  var q = window.$id('us-q').value.trim().toLowerCase(), st = window.$id('us-status').value, r = window.ak.role;
+  var list = window.liveUsers().filter(function (u) {
+    if (r && window.levelOf(u) !== r) return false;
+    if (st === '1' && !u.Status || st === '0' && u.Status) return false;
+    return !q || (u.Nama_Lengkap + ' ' + u.Username + ' ' + (u.NIP || '')).toLowerCase().indexOf(q) > -1;
+  }).sort(function (a, b) { return a.Nama_Lengkap.localeCompare(b.Nama_Lengkap); });
+  var L = window.levelOf, out = ['Admin', 'Observer', 'Viewer'].map(function (x) { return { role: x, users: list.filter(function (u) { return L(u) === x; }) }; });
+  out.push({ role: 'Super Admin & Owner', semua: true, users: list.filter(window.isSuperAdmin).sort(function (a, b) { return (L(b) === 'Owner') - (L(a) === 'Owner'); }) });
+  return out.filter(function (g) { return g.users.length; });
+};
+
+window.renderUsers = function () {
+  var s = window.appState, users = window.liveUsers(), A = window.ak, E = window.esc, bisa = window.isSuperAdmin(), me = s.currentUser.User_ID, T = window.SECTION_TITLES, tr = window.trNow;
+  // perubahan milik user yang sudah dihapus / dijadikan Super Admin tidak berlaku lagi
+  Object.keys(A.ubah).forEach(function (id) { var u = s.idx.user[id]; if (!bisa || !u || u.Dihapus || window.isSuperAdmin(u)) delete A.ubah[id]; else window.akSet(u, A.ubah[id].filter(function (k) { return window.MENU_MAX[u.Role].indexOf(k) > -1; })); });
+  window.$id('us-lead').innerHTML = bisa ? '<span class="hide-md">Klik kotak untuk membuka atau menutup menu.</span> <span>Klik nama untuk mengatur role, menu, line, dan akunnya.</span>' : '<span>Klik nama untuk mengatur role, line, dan akunnya.</span> <span>Akses menu hanya dapat diubah Super Admin.</span>';
+  window.$id('us-tabs').innerHTML = [''].concat(window.ROLE_LEVELS).map(function (r) {
+    return '<button type="button" aria-pressed="' + (A.role === r) + '" onclick="window.ak.role=\'' + r + '\';window.renderUsers()"><span>' + (r || 'Semua') + '</span><b>' + (r ? users.filter(function (u) { return window.levelOf(u) === r; }).length : users.length) + '</b></button>';
+  }).join('');
+  var grup = window.akGrupUser(), wrap = window.$id('us-table'), pos = [wrap.scrollLeft, wrap.scrollTop], nK = window.MENU_ORDER.length;
+  var kosong = '<div class="empty">Tidak ada pengguna yang cocok.</div>';
+  var nama = function (u, ket) {
+    return '<button type="button" class="ak-nama" onclick="window.openUserModal(\'' + window.jsq(u.User_ID) + '\')">' + window.akAvatar(u) + '<span><strong><span data-no-i18n>' + E(u.Nama_Lengkap) + '</span>' + (u.User_ID === me ? ' <span class="badge b-green !text-[10px]">Anda</span>' : '') + (u.Status ? '' : ' <span class="badge b-gray !text-[10px]">Nonaktif</span>') + '</strong><small' + (ket ? '' : ' data-no-i18n') + '>' + (ket || E(u.Username)) + '</small></span>';
+  };
+  var kepala = function (k) { return '<th class="ak-h" data-k="' + k + '" scope="col"><span>' + T[k].replace(/ Supply$/, '') + '</span></th>'; };
+  var h1 = '', h2 = '';
+  window.AK_GRUP.forEach(function (g) {
+    if (g.kolom) { h1 += '<th class="ak-gh" colspan="' + g.menu.length + '" scope="colgroup">' + g.nama + '</th>'; h2 += g.menu.map(kepala).join(''); }
+    else h1 += g.menu.map(function (k) { return kepala(k).replace('<th ', '<th rowspan="2" '); }).join('');
+  });
+  wrap.innerHTML = !grup.length ? kosong : '<table class="ak-t"><thead><tr><th class="ak-u" rowspan="2" scope="col">Pengguna</th>' + h1 + '<th rowspan="2" scope="col">Penugasan</th><th rowspan="2" scope="col">Login Terakhir</th></tr><tr>' + h2 + '</tr></thead><tbody>' + grup.map(function (g) {
+    var max = window.MENU_MAX[g.role] || [];
+    return '<tr class="ak-g"><th class="ak-u" scope="rowgroup"><span>' + g.role + '</span><small>' + g.users.length + ' akun</small></th>' + (g.semua ? '<td class="ak-pita" colspan="' + nK + '">Selalu mendapat semua menu, tidak perlu diatur.</td>' : window.MENU_ORDER.map(function (k) {
+      return '<td data-k="' + k + '" data-no-i18n>' + (max.indexOf(k) < 0 ? '' : '<button type="button" class="ak-n" data-g="' + g.role + '"' + (bisa ? '' : ' disabled') + '></button>') + '</td>';
+    }).join('')) + '<td></td><td></td></tr>' + g.users.map(function (u) {
+      var assign = u.Role === 'Observer' ? window.assignSummary(u.Penugasan) : E(u.Penugasan || '');
+      return '<tr class="' + (u.Status ? '' : 'ak-off') + '" data-u="' + E(u.User_ID) + '"><td class="ak-u">' + nama(u) + (g.semua ? window.akBadge(window.levelOf(u)) : '<span class="ak-khusus hidden">Diatur khusus</span>') + '<i data-lucide="sliders-horizontal"></i></button></td>' +
+        (g.semua ? '<td class="ak-pita" colspan="' + nK + '"><i></i></td>' : window.MENU_ORDER.map(function (k) {
+          if (max.indexOf(k) < 0) return '<td class="ak-na" data-k="' + k + '" title="Tidak tersedia untuk role ini">&ndash;</td>';
+          var t = E(tr(T[k]) + ': ' + u.Nama_Lengkap);
+          return '<td data-k="' + k + '" data-no-i18n><button type="button" class="ak-c" title="' + t + '" aria-label="' + t + '" data-no-i18n' + (bisa ? '' : ' disabled') + '></button></td>';
+        }).join('')) +
+        '<td class="ak-tgs">' + (assign || '<span class="muted2">-</span>') + '</td><td class="ak-lg">' + (u.Login_Terakhir ? window.fmtDateTime(u.Login_Terakhir) : 'Belum pernah') + '</td></tr>';
+    }).join('');
+  }).join('') + '</tbody></table>';
+  wrap.scrollLeft = pos[0]; wrap.scrollTop = pos[1];
+  // baris role menempel di bawah kepala tabel; tinggi kepala berubah mengikuti bahasa
+  var th = wrap.querySelector('thead'), ukur = function () { if (th.offsetHeight) wrap.style.setProperty('--ak-atas', th.offsetHeight + 'px'); };
+  if (A.ro) A.ro.disconnect();
+  if (th) { ukur(); if (window.ResizeObserver) { A.ro = new ResizeObserver(ukur); A.ro.observe(th); } }
+  window.$id('us-list').innerHTML = !grup.length ? kosong : grup.map(function (g) {
+    return '<h2><span>' + g.role + '</span><small>' + g.users.length + ' akun</small></h2><div class="card">' + g.users.map(function (u) {
+      return nama(u, g.semua ? 'Semua menu' : window.akMenus(u).length + ' dari ' + window.MENU_MAX[u.Role].length + ' menu terbuka') + (g.semua ? window.akBadge(window.levelOf(u)) : '') + '<i data-lucide="chevron-right"></i></button>';
+    }).join('') + '</div>';
+  }).join('');
+  window.$id('us-kaki').innerHTML = '<span><i class="ak-c" aria-pressed="true"></i><span>Terbuka</span></span><span><i class="ak-c"></i><span>Tertutup</span></span><span><b class="ak-na">&ndash;</b><span>Tidak tersedia untuk role ini</span></span>' +
+    '<span>' + (bisa ? 'Klik angka di baris role untuk membuka atau menutup menu bagi semua user role itu.' : 'Angka di baris role adalah jumlah user yang menunya terbuka.') + '</span>';
+  window.akSegar();
+  window.icons();
+  var pu = window.$id('pu'); if (pu && pu._id && (!s.idx.user[pu._id] || s.idx.user[pu._id].Dihapus)) window.puTutup(true);
+};
+
+/** Perbarui kotak, angka, dan bar simpan tanpa menggambar ulang tabel (fokus & posisi gulir tetap) */
+window.akSegar = function () {
+  var A = window.ak, idx = window.appState.idx.user, grup = {}, nM = 0, tr = window.trNow;
+  Array.prototype.forEach.call(document.querySelectorAll('#us-table tr[data-u]'), function (row) {
+    var u = idx[row.getAttribute('data-u')]; if (!u || window.isSuperAdmin(u)) return;
+    var m = window.akMenus(u), asli = window.userMenus(u), G = grup[u.Role] = grup[u.Role] || { n: 0 }; G.n++;
+    Array.prototype.forEach.call(row.querySelectorAll('.ak-c'), function (c) {
+      var k = c.parentNode.getAttribute('data-k'), on = m.indexOf(k) > -1;
+      if (on) G[k] = (G[k] || 0) + 1;
+      c.setAttribute('aria-pressed', on);
+      c.classList.toggle('ubah', on !== asli.indexOf(k) > -1);
+    });
+    row.querySelector('.ak-khusus').classList.toggle('hidden', window.akSimpanan(u.Role, m) === null);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#us-table .ak-n'), function (b) {
+    var g = b.getAttribute('data-g'), k = b.parentNode.getAttribute('data-k'), n = (grup[g] || {})[k] || 0, penuh = n === grup[g].n;
+    var t = tr(penuh ? 'Tutup untuk semua ' + g : 'Buka untuk semua ' + g) + ': ' + tr(window.SECTION_TITLES[k]);
+    b.textContent = n; b.className = 'ak-n' + (penuh ? ' penuh' : n ? '' : ' nol');
+    b.title = t; b.setAttribute('aria-label', t + ' (' + n + '/' + grup[g].n + ')');
+  });
+  var ids = Object.keys(A.ubah);
+  ids.forEach(function (id) { var a = window.userMenus(idx[id]), b = A.ubah[id]; window.MENU_ORDER.forEach(function (k) { if (a.indexOf(k) > -1 !== b.indexOf(k) > -1) nM++; }); });
+  window.$id('us-simpan').classList.toggle('hidden', !ids.length);
+  if (ids.length) window.$id('us-simpan-t').textContent = nM + ' perubahan akses pada ' + ids.length + ' user belum disimpan';
+};
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('#us-table .ak-c, #us-table .ak-n') : null;
+  if (!b || b.disabled || !window.isSuperAdmin()) return;
+  var k = b.parentNode.getAttribute('data-k'), idx = window.appState.idx.user, tolak = 0, us;
+  if (b.classList.contains('ak-c')) us = [idx[b.closest('tr').getAttribute('data-u')]];
+  else us = (window.akGrupUser().filter(function (g) { return g.role === b.getAttribute('data-g'); })[0] || { users: [] }).users;
+  var buka = !us.every(function (u) { return window.akMenus(u).indexOf(k) > -1; });
+  us.forEach(function (u) {
+    var m = window.akMenus(u).filter(function (x) { return x !== k; });
+    if (buka) m.push(k);
+    if (!m.length) { tolak++; return; }
+    window.akSet(u, m);
+  });
+  if (tolak) window.toast('warn', 'Setiap user harus punya minimal satu menu.');
+  window.akSegar();
+});
+window.akBatal = function () { window.ak.ubah = {}; window.akSegar(); };
+window.akSimpan = function () {
+  var s = window.appState, ubah = window.ak.ubah, ids = Object.keys(ubah);
+  if (!ids.length) return;
+  var list = ids.map(function (id) { return { id: id, menus: window.akSimpanan(s.idx.user[id].Role, ubah[id]) }; });
+  window.ak.ubah = {};
+  window.commit({
+    tables: ['users'],
+    apply: function () { list.forEach(function (x) { s.db.users.forEach(function (u) { if (u.User_ID === x.id) u.Menu_Akses = x.menus ? x.menus.join(',') : ''; }); }); },
+    server: ['setUsersAccess', list],
+    onRollback: function () { window.ak.ubah = ubah; if (s.ui.section === 'users') window.renderUsers(); },
+    success: ids.length === 1 ? 'Akses menu ' + s.idx.user[ids[0]].Nama_Lengkap + ' disimpan.' : 'Akses menu ' + ids.length + ' user disimpan.'
+  });
+};
+window.addEventListener('beforeunload', function (e) { if (Object.keys(window.ak.ubah).length) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- Panel satu user ---------- */
 window.openUserModal = function (id) {
-  var s = window.appState, u = id ? s.idx.user[id] : null, isNew = !u;
-  var assigned = String(u ? u.Penugasan || '' : '').split(',').map(function (x) { return x.trim(); });
-  window.openModal(
-    '<div class="modal-head"><div class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#DCEFE2]"><i data-lucide="' + (isNew ? 'user-plus' : 'user-pen') + '" class="text-[#006B28]"></i></div><div class="flex-1"><h2 class="h2">' + (isNew ? 'Tambah Pengguna Baru' : 'Edit Pengguna') + '</h2><p class="text-[13px] muted">Atur identitas, role, dan penugasan lini</p></div><button class="btn btn-ghost btn-icon" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>' +
-    '<form onsubmit="window.handleSaveUser(event,' + (isNew ? 'true' : 'false') + ')" novalidate><div class="modal-body space-y-4">' +
-      '<div id="um-alert" class="form-alert hidden" role="alert"></div>' +
-      '<div class="field"><label for="um-name" class="req">Nama Lengkap</label><input id="um-name" class="input" value="' + window.esc(u ? u.Nama_Lengkap : '') + '"></div>' +
-      '<div class="grid grid-cols-2 gap-3"><div class="field"><label for="um-user" class="req">Username</label><input id="um-user" class="input font-mono" autocomplete="off" value="' + window.esc(u ? u.Username : '') + '"></div>' +
-      '<div class="field"><label for="um-nip">NIK</label><input id="um-nip" class="input" value="' + window.esc(u ? u.NIP || '' : '') + '"></div></div>' +
-      '<div class="grid grid-cols-2 gap-3"><div class="field"><label for="um-role" class="req">Role</label><select id="um-role" class="input" onchange="window.umRoleChanged()"' + (u && window.isSuperAdmin(u) ? ' disabled title="Cabut status Super Admin dulu (tombol Akses Menu) untuk mengubah role"' : '') + '>' + ['Admin', 'Observer', 'Viewer'].map(function (r) { return '<option' + ((u ? u.Role : 'Observer') === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
-      '<div class="field"><label for="um-pass" class="' + (isNew ? 'req' : '') + '">' + (isNew ? 'Kata Sandi Awal' : 'Kata Sandi Baru (opsional)') + '</label><input id="um-pass" type="password" class="input" autocomplete="new-password" placeholder="' + (isNew ? 'min. 6 karakter' : 'kosongkan bila tidak diubah') + '"></div></div>' +
-      '<div class="field" id="um-assign-lines"><div class="flex items-center justify-between gap-3 flex-wrap"><span class="lbl">Penugasan Lini (Observer)</span><label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer"><input type="checkbox" id="um-line-all" class="w-4 h-4 accent-[#006B28]" style="margin-right:4px" onchange="window.umLineAll(this.checked)">Pilih semua line</label></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' + window.linesByGroup(window.sortedLines()).map(function (g, gi) {
-        var nOn = g.lines.filter(function (l) { return assigned.indexOf(l.Line_ID) > -1; }).length;
-        return '<div class="um-grp"><label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" class="um-gchk w-4 h-4 accent-[#006B28]" style="margin-right:4px" data-g="' + gi + '" onchange="window.umGroupToggle(' + gi + ',this.checked)">' + window.esc(g.name || 'Semua Line') + ' <span class="text-[12.5px] muted font-normal" id="um-gcnt-' + gi + '">' + nOn + '/' + g.lines.length + ' line</span></label>' +
-          '<details' + (nOn && nOn < g.lines.length ? ' open' : '') + '><summary>Pilih per line</summary><div class="flex flex-wrap gap-1.5 mt-2">' + g.lines.map(function (l) {
-            return '<label class="chip-line cursor-pointer !py-1 !px-2 !text-[12px]"><input type="checkbox" class="um-line accent-[#006B28]" style="margin-right:4px" data-g="' + gi + '" onchange="window.umLineSync()" value="' + window.esc(l.Line_ID) + '"' + (assigned.indexOf(l.Line_ID) > -1 ? ' checked' : '') + '>' + window.esc(l.Nama_Line) + '</label>';
-          }).join('') + '</div></details></div>';
-      }).join('') + '</div></div>' +
-      '<div class="field" id="um-assign-text"><label for="um-assign">Penugasan / Divisi</label><input id="um-assign" class="input" value="' + window.esc(u && u.Role !== 'Observer' ? u.Penugasan || '' : '') + '" placeholder="cth: Supervisor Assembly"></div>' +
-      '<label class="flex items-center justify-between gap-3 p-4 rounded-xl bg-[#F2F7F4] cursor-pointer"><span><span class="font-semibold block">Akun Aktif</span><span class="text-[13px] muted">Akun nonaktif ditolak saat login dan kehilangan sesi aktif</span></span><input id="um-status" type="checkbox" class="w-5 h-5 accent-[#006B28]" ' + (!u || u.Status ? 'checked' : '') + (u && u.User_ID === s.currentUser.User_ID ? ' disabled' : '') + '></label>' +
-    '</div><div class="modal-foot"><button type="button" class="btn btn-soft" onclick="window.closeModal()">Batal</button><button type="submit" class="btn btn-primary"><i data-lucide="save" class="i-sm"></i>Simpan Pengguna</button></div></form>', { width: 640 });
-  window.appState.ui.umEditId = id;
-  window.umRoleChanged();
-  window.umLineSync();
+  var s = window.appState, u = id ? s.idx.user[id] : null, baru = !u, E = window.esc;
+  if (window.$id('pu')) window.puTutup(true);
+  var diri = !baru && id === s.currentUser.User_ID, bisa = window.isSuperAdmin();
+  var kunci = baru ? '' : window.isOwner(u) && !window.isOwner() ? 'Hanya Owner yang dapat mengubah akun Owner.' : window.isSuperAdmin(u) && !bisa ? 'Hanya Super Admin yang dapat mengubah akun Super Admin.' : '';
+  var lv0 = baru ? 'Observer' : window.levelOf(u), assigned = String(u ? u.Penugasan || '' : '').split(',').map(function (x) { return x.trim(); });
+  var sRole = '<section class="pu-s"><header><h3 class="h3">Role</h3>' + (diri ? '<span>Role akun sendiri tidak dapat diubah</span>' : '') + '</header><div class="pu-role" role="radiogroup" aria-label="Role">' + window.ROLE_LEVELS.map(function (r) {
+    var off = diri || r === 'Owner' && !window.isOwner() || r === 'Super Admin' && !bisa;
+    return '<label><input type="radio" name="um-role" value="' + r + '"' + (r === lv0 ? ' checked' : '') + (off ? ' disabled' : '') + ' onchange="window.puRole()"><span><strong>' + r + '</strong><small>' + window.AK_ROLE[r] + '</small></span></label>';
+  }).join('') + '</div></section>';
+  var sMenu = '<section class="pu-s"><header><h3 class="h3">Menu yang bisa dibuka</h3><span id="pu-n"></span></header><div id="pu-menu"></div></section>';
+  var sLine = '<section class="pu-s" id="um-assign-lines"><header><h3 class="h3">Line yang ditugaskan</h3><label class="flex items-center gap-2 text-[13px] font-semibold cursor-pointer"><input type="checkbox" id="um-line-all" onchange="window.umLineAll(this.checked)"><span>Pilih semua line</span></label></header><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' + window.linesByGroup(window.sortedLines()).map(function (g, gi) {
+    var nOn = g.lines.filter(function (l) { return assigned.indexOf(l.Line_ID) > -1; }).length;
+    return '<div class="um-grp"><label class="flex items-center gap-2 font-semibold cursor-pointer"><input type="checkbox" class="um-gchk" data-g="' + gi + '" onchange="window.umGroupToggle(' + gi + ',this.checked)"><span><span>' + E(g.name || 'Semua Line') + '</span> <span class="text-[12.5px] muted font-normal" id="um-gcnt-' + gi + '">' + nOn + '/' + g.lines.length + ' line</span></span></label>' +
+      '<details' + (nOn && nOn < g.lines.length ? ' open' : '') + '><summary>Pilih per line</summary><div class="flex flex-wrap gap-1.5 mt-2">' + g.lines.map(function (l) {
+        return '<label class="chip-line cursor-pointer !py-1 !px-2 !text-[12px]"><input type="checkbox" class="um-line" data-g="' + gi + '" onchange="window.umLineSync()" value="' + E(l.Line_ID) + '"' + (assigned.indexOf(l.Line_ID) > -1 ? ' checked' : '') + '>' + E(l.Nama_Line) + '</label>';
+      }).join('') + '</div></details></div>';
+  }).join('') + '</div></section>';
+  var sData = '<section class="pu-s"><header><h3 class="h3">Data akun</h3></header><div class="space-y-3">' +
+    '<div class="field"><label for="um-name" class="req">Nama Lengkap</label><input id="um-name" class="input" value="' + E(u ? u.Nama_Lengkap : '') + '"></div>' +
+    '<div class="grid grid-cols-2 gap-3"><div class="field"><label for="um-user" class="req">Username</label><input id="um-user" class="input" autocomplete="off" autocapitalize="none" spellcheck="false" value="' + E(u ? u.Username : '') + '"></div><div class="field"><label for="um-nip">NIK</label><input id="um-nip" class="input" value="' + E(u ? u.NIP || '' : '') + '"></div></div>' +
+    '<div class="field" id="um-assign-text"><label for="um-assign">Penugasan / Divisi</label><input id="um-assign" class="input" value="' + E(u && u.Role !== 'Observer' ? u.Penugasan || '' : '') + '" placeholder="cth: Supervisor Assembly"></div>' +
+    '<div class="field"><label for="um-pass" class="' + (baru ? 'req' : '') + '">' + (baru ? 'Kata Sandi Awal' : 'Kata Sandi Baru (opsional)') + '</label><div class="flex gap-2"><input id="um-pass" type="password" class="input" autocomplete="new-password" placeholder="' + (baru ? 'min. 6 karakter' : 'kosongkan bila tidak diubah') + '"><button type="button" class="btn btn-soft" onclick="window.puLihat(this)" aria-pressed="false">Lihat</button></div></div></div></section>';
+  var sStat = '<section class="pu-s"><label class="pu-sw"><span><strong class="font-semibold block">Akun Aktif</strong><span class="text-[13px] muted">Akun nonaktif ditolak saat login dan kehilangan sesi aktif</span></span><input id="um-status" type="checkbox"' + (!u || u.Status ? ' checked' : '') + (diri ? ' disabled' : '') + '></label>' +
+    (baru ? '' : '<div class="flex flex-wrap items-center justify-between gap-3 mt-4"><span class="text-[13px] muted"><span>Login Terakhir</span>: <span>' + (u.Login_Terakhir ? window.fmtDateTime(u.Login_Terakhir) : 'Belum pernah') + '</span></span>' +
+      (diri ? '' : '<button type="button" class="btn btn-ghost btn-sm !text-[#B91C1C]" onclick="window.deleteUser(\'' + window.jsq(id) + '\')"' + (window.isSuperAdmin(u) ? ' disabled title="Ubah role menjadi Admin dan simpan dulu sebelum menghapus"' : '') + '><i data-lucide="trash-2" class="i-sm"></i>Hapus Pengguna</button>') + '</div>') + '</section>';
+  var ov = document.createElement('div'); ov.className = 'drawer-overlay'; ov.id = 'pu-ov'; ov.addEventListener('mousedown', function () { window.puTutup(); });
+  var d = document.createElement('div'); d.className = 'drawer pu'; d.id = 'pu'; d._id = id || ''; d._balik = document.activeElement;
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'pu-t');
+  d.innerHTML = '<form onsubmit="window.handleSaveUser(event,' + baru + ')" novalidate><div class="pu-h">' + (baru ? '<span class="ak-av" style="width:42px;height:42px;background:var(--primary)" aria-hidden="true"><i data-lucide="user-plus" class="i-sm"></i></span>' : window.akAvatar(u, 42)) +
+    '<div class="flex-1 min-w-0"><h2 class="h2 truncate" id="pu-t"' + (baru ? '>Tambah Pengguna Baru' : ' data-no-i18n>' + E(u.Nama_Lengkap)) + '</h2>' + (baru ? '' : '<p class="text-[13px] muted" data-no-i18n>' + E(u.Username + (u.NIP ? ', NIK ' + u.NIP : '')) + '</p>') + '</div><button type="button" class="btn btn-ghost btn-icon" onclick="window.puTutup()" aria-label="Tutup"><i data-lucide="x"></i></button></div>' +
+    '<div class="pu-b scroll-thin"><div id="um-alert" class="form-alert hidden mt-4" role="alert"></div>' + (kunci ? '<p class="form-alert mt-4">' + kunci + '</p>' : '') + '<fieldset' + (kunci ? ' disabled' : '') + '>' + (baru ? sData + sRole + sMenu + sLine : sRole + sMenu + sLine + sData) + sStat + '</fieldset></div>' +
+    '<div class="pu-f"><button type="button" class="btn btn-soft" onclick="window.puTutup()">' + (kunci ? 'Tutup' : 'Batal') + '</button>' + (kunci ? '' : '<button type="submit" class="btn btn-primary">' + (baru ? 'Tambah Pengguna' : 'Simpan Perubahan') + '</button>') + '</div></form>';
+  document.body.appendChild(ov); document.body.appendChild(d);
+  s.ui.umEditId = id;
+  d._role0 = u ? u.Role : ''; d._menu0 = u ? window.akMenus(u) : null; d._menu = d._menu0;
+  window.puRole(); window.umLineSync(); window.icons();
+  d._awal = window.puIsi();
+  setTimeout(function () { var f = baru ? window.$id('um-name') : d.querySelector('.pu-h button'); if (f) f.focus({ preventScroll: true }); }, 30);
+};
+window.openUserAccess = window.openUserModal;
+window.puLevel = function () { var r = document.querySelector('#pu input[name="um-role"]:checked'); return r ? r.value : ''; };
+window.puIsi = function () { return Array.prototype.map.call(document.querySelectorAll('#pu input'), function (i) { return i.type === 'checkbox' || i.type === 'radio' ? i.checked : i.value; }).join('|'); };
+window.puLihat = function (b) {
+  var i = window.$id('um-pass'), on = i.type === 'password'; i.type = on ? 'text' : 'password';
+  b.textContent = on ? 'Sembunyikan' : 'Lihat'; b.setAttribute('aria-pressed', on); i.focus();
+};
+window.puTutup = function (paksa) {
+  var d = window.$id('pu'); if (!d) return;
+  var tutup = function () { ['pu', 'pu-ov'].forEach(function (i) { var x = window.$id(i); if (x) x.remove(); }); if (d._balik && d._balik.isConnected) d._balik.focus({ preventScroll: true }); };
+  if (paksa || !d.querySelector('button[type="submit"]') || window.puIsi() === d._awal) return tutup();
+  window.confirmDialog({ title: 'Tutup tanpa menyimpan?', message: 'Perubahan pada user ini belum disimpan dan akan hilang.', okText: 'Tutup tanpa menyimpan', danger: true }).then(function (ok) { if (ok) tutup(); });
+};
+document.addEventListener('keydown', function (e) {
+  var d = window.$id('pu'); if (!d || window.$id('modal-root').innerHTML) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); window.puTutup(); return; }
+  if (e.key !== 'Tab') return;   // fokus tetap di dalam panel
+  var f = Array.prototype.filter.call(d.querySelectorAll('button, input, select, summary'), function (x) { return !x.disabled && x.offsetParent && !x.closest('fieldset:disabled'); });
+  if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+}, true);
+
+/** Role dipilih: daftar menu dan line menyesuaikan */
+window.puRole = function () {
+  var d = window.$id('pu'), lv = window.puLevel(), sup = lv === 'Owner' || lv === 'Super Admin', role = sup ? 'Admin' : lv, bisa = window.isSuperAdmin();
+  window.$id('um-assign-lines').classList.toggle('hidden', role !== 'Observer');
+  window.$id('um-assign-text').classList.toggle('hidden', role === 'Observer');
+  var box = window.$id('pu-menu'), max = window.MENU_MAX[role] || [], ganti = role !== d._role0;
+  if (sup) { box.innerHTML = '<p class="pu-info !mt-0">' + (lv === 'Owner' ? 'Owner' : 'Super Admin') + ' selalu mendapat semua menu.</p>'; window.$id('pu-n').textContent = 'Semua menu'; return; }
+  d._menu = ganti ? window.akBawaan(role) : d._menu0 || window.akBawaan(role);
+  var u = d._id ? window.appState.idx.user[d._id] : null, lain = window.liveUsers().filter(function (x) { return !window.isSuperAdmin(x) && x.User_ID !== d._id; }).sort(function (a, b) { return (b.Role === role) - (a.Role === role) || a.Nama_Lengkap.localeCompare(b.Nama_Lengkap); });
+  var tidak = window.MENU_ORDER.filter(function (k) { return max.indexOf(k) < 0; });
+  box.innerHTML = (bisa ? '<div class="pu-alat"><button type="button" class="btn btn-soft btn-sm" id="pu-def" onclick="window.puMenu(window.akBawaan(\'' + role + '\'))">Bawaan ' + role + '</button><button type="button" class="btn btn-soft btn-sm" onclick="window.puMenu(window.MENU_MAX.' + role + ')">Buka semua</button><button type="button" class="btn btn-soft btn-sm" onclick="window.puMenu([])">Tutup semua</button>' +
+      (lain.length ? '<select class="input" aria-label="Salin menu dari user lain" onchange="window.puSalin(this)"><option value="">Salin menu dari user lain</option>' + lain.map(function (x) { return '<option value="' + window.esc(x.User_ID) + '">' + window.esc(x.Nama_Lengkap + ' (' + x.Role + ')') + '</option>'; }).join('') + '</select>' : '') + '</div>' : '') +
+    (ganti && u ? '<p class="pu-info !mt-0 mb-3">Menu disesuaikan ke bawaan role ' + role + '.</p>' : '') +
+    '<fieldset' + (bisa ? '' : ' disabled') + '>' + window.AK_GRUP.map(function (g, gi) {
+      var ks = g.menu.filter(function (k) { return max.indexOf(k) > -1; });
+      return !ks.length ? '' : '<div class="pu-g"><label><input type="checkbox" class="pu-gc" data-g="' + gi + '" onchange="window.puGrup(' + gi + ',this.checked)"><span>' + g.nama.replace('&', '&amp;') + '</span></label><div class="pu-m">' + ks.map(function (k) {
+        return '<label><input type="checkbox" class="pu-mc" data-g="' + gi + '" value="' + k + '" onchange="window.puHitung()"><span><span>' + window.SECTION_TITLES[k] + '</span>' + (k === 'rep_sup' ? '<small>Termasuk Persentase Proses, Persentase Cycle Time, dan MP Calculation</small>' : '') + '</span></label>';
+      }).join('') + '</div></div>';
+    }).join('') + '</fieldset>' +
+    (tidak.length ? '<p class="pu-info"><span>Tidak tersedia untuk role ' + role + ':</span> ' + tidak.map(function (k) { return '<span>' + window.SECTION_TITLES[k] + '</span>'; }).join(', ') + '</p>' : '') +
+    (bisa ? '' : '<p class="pu-info">Akses menu hanya dapat diubah Super Admin.</p>');
+  window.puMenu(d._menu);
+};
+window.puMenu = function (menus) {
+  Array.prototype.forEach.call(document.querySelectorAll('#pu .pu-mc'), function (c) { c.checked = menus.indexOf(c.value) > -1; });
+  window.puHitung();
+};
+window.puGrup = function (gi, on) {
+  Array.prototype.forEach.call(document.querySelectorAll('#pu .pu-mc[data-g="' + gi + '"]'), function (c) { c.checked = on; });
+  window.puHitung();
+};
+window.puSalin = function (sel) {
+  var u = window.appState.idx.user[sel.value]; if (!u) return;
+  window.puMenu(window.akMenus(u));
+};
+window.puPilihan = function () { return Array.prototype.map.call(document.querySelectorAll('#pu .pu-mc:checked'), function (c) { return c.value; }); };
+window.puHitung = function () {
+  var all = document.querySelectorAll('#pu .pu-mc'), m = window.puPilihan(), role = window.puLevel(), def = window.$id('pu-def');
+  Array.prototype.forEach.call(document.querySelectorAll('#pu .pu-gc'), function (g) {
+    var c = Array.prototype.filter.call(all, function (x) { return x.getAttribute('data-g') === g.getAttribute('data-g'); }), n = c.filter(function (x) { return x.checked; }).length;
+    g.checked = n === c.length; g.indeterminate = n > 0 && n < c.length;
+  });
+  window.$id('pu-n').textContent = m.length + ' dari ' + all.length + ' menu terbuka';
+  if (def) def.disabled = window.akSimpanan(role, m) === null;
 };
 
 window.umLineAll = function (on) {
   Array.prototype.forEach.call(document.querySelectorAll('.um-line'), function (c) { c.checked = !!on; });
+  window.umLineSync();
 };
+/* sorot kolom menu yang ditunjuk supaya mudah dibaca */
+document.addEventListener('mouseover', function (e) {
+  var w = window.$id('us-table'); if (!w) return;
+  var c = e.target.closest && w.contains(e.target) ? e.target.closest('[data-k]') : null, k = c ? c.getAttribute('data-k') : '';
+  if ((w.getAttribute('data-h') || '') !== k) w.setAttribute('data-h', k);
+});
 window.umLineSync = function () {
   var all = document.querySelectorAll('.um-line'), on = document.querySelectorAll('.um-line:checked');
   var m = window.$id('um-line-all');
@@ -13502,19 +13624,14 @@ window.assignSummary = function (pen) {
     return '<span class="chip-line" title="' + window.esc(on.map(function (l) { return l.Nama_Line; }).join(', ')) + '">' + window.esc(g.name) + (on.length < g.lines.length ? ' <span class="muted">(' + on.length + '/' + g.lines.length + ')</span>' : '') + '</span>';
   }).filter(Boolean).join(' ');
 };
-window.umRoleChanged = function () {
-  var obs = window.$id('um-role').value === 'Observer';
-  window.$id('um-assign-lines').classList.toggle('hidden', !obs);
-  window.$id('um-assign-text').classList.toggle('hidden', obs);
-};
 
 window.handleSaveUser = function (event, isNew) {
   event.preventDefault();
-  var s = window.appState, editId = s.ui.umEditId;
+  var s = window.appState, editId = s.ui.umEditId, bisa = window.isSuperAdmin();
   var al = window.$id('um-alert');
-  var err = function (m, f) { al.textContent = m; al.classList.remove('hidden'); if (f) { window.$id(f).classList.add('err'); window.$id(f).focus(); } };
+  var err = function (m, f) { al.textContent = m; al.classList.remove('hidden'); if (f) { window.$id(f).classList.add('err'); window.$id(f).focus(); } else al.scrollIntoView({ block: 'center' }); };
   ['um-name', 'um-user', 'um-pass'].forEach(function (i) { window.$id(i).classList.remove('err'); });
-  var role = window.$id('um-role').value;
+  var level = window.puLevel(), sup = level === 'Owner' || level === 'Super Admin', role = sup ? 'Admin' : level;
   var rec = {
     User_ID: isNew ? window.uid('USR') : editId,
     Username: window.$id('um-user').value.trim().toLowerCase(),
@@ -13524,68 +13641,45 @@ window.handleSaveUser = function (event, isNew) {
     NIP: window.$id('um-nip').value.trim(),
     Penugasan: role === 'Observer' ? Array.prototype.map.call(document.querySelectorAll('.um-line:checked'), function (c) { return c.value; }).join(',') : window.$id('um-assign').value.trim()
   };
-  var pass = window.$id('um-pass').value;
+  var pass = window.$id('um-pass').value, menus = sup ? [] : window.puPilihan();
   if (!rec.Nama_Lengkap) return err('Nama lengkap wajib diisi.', 'um-name');
   if (!/^[a-z0-9._-]{3,}$/.test(rec.Username)) return err('Username minimal 3 karakter: huruf kecil, angka, titik, garis bawah, atau strip.', 'um-user');
   if (s.db.users.some(function (u) { return u.Username.toLowerCase() === rec.Username && u.User_ID !== rec.User_ID; })) return err('Username "' + rec.Username + '" sudah dipakai.', 'um-user');
   if (isNew && pass.length < 6) return err('Kata sandi awal minimal 6 karakter.', 'um-pass');
   if (!isNew && pass && pass.length < 6) return err('Kata sandi baru minimal 6 karakter.', 'um-pass');
   if (!isNew && editId === s.currentUser.User_ID && (role !== 'Admin' || !rec.Status)) return err('Anda tidak dapat menurunkan role / menonaktifkan akun sendiri.');
+  if (bisa && !sup && !menus.length) return err('Pilih minimal satu menu.');
   var old = s.idx.user[editId];
+  // akses menu ikut disimpan bersama data user (khusus Super Admin); null = ikut bawaan role
+  var simpanMenu = bisa ? (sup ? null : window.akSimpanan(role, menus)) : undefined;
+  if (bisa) rec.Menu_Akses = simpanMenu ? simpanMenu.join(',') : '';
   var local = Object.assign({}, old || {}, rec, { Login_Terakhir: old ? old.Login_Terakhir : '' });
   if (!window.isGAS && pass) local.Password = window.hashPwd(pass);
-  var payload = Object.assign({}, rec);
+  var payload = Object.assign({}, rec); delete payload.Menu_Akses;
+  if (bisa) payload.Menus = simpanMenu;
   if (pass) payload.Password = pass;
+  // status Owner / Super Admin disimpan sebagai daftar username di server
+  var sa0 = window.superAdminList(), ow0 = window.ownerList(), oldUn = old ? String(old.Username).toLowerCase() : '', setLv = null;
+  if (bisa) {
+    payload.Tingkat = level === role ? '' : level;
+    var tanpa = function (a) { return a.filter(function (x) { return x !== oldUn && x !== rec.Username; }); };
+    if ((old ? window.levelOf(old) : role) !== level) setLv = { sa: tanpa(sa0).concat(level === 'Super Admin' ? [rec.Username] : []), ow: tanpa(ow0).concat(level === 'Owner' ? [rec.Username] : []) };
+  }
+  var pasangLv = function (sa, ow) { s.settings = Object.assign({}, s.settings || {}, { superAdmins: sa, owners: ow }); try { localStorage.setItem('ctie_settings', JSON.stringify(s.settings)); } catch (e) {} };
+  delete window.ak.ubah[rec.User_ID];
+  window.puTutup(true);
   window.commit({
     tables: ['users'],
+    onServer: function (res) { if (res && res.superAdmins && res.owners) pasangLv(res.superAdmins, res.owners); },
+    onRollback: function () { if (setLv) { pasangLv(sa0, ow0); window.afterDataChange(); } },
     apply: function () {
+      if (setLv) pasangLv(setLv.sa, setLv.ow);
       if (isNew) s.db.users.push(local);
       else s.db.users.forEach(function (u, i) { if (u.User_ID === rec.User_ID) s.db.users[i] = local; });
     },
     server: ['saveUser', payload, isNew],
     success: isNew ? 'Pengguna ' + rec.Nama_Lengkap + ' ditambahkan.' : 'Data ' + rec.Nama_Lengkap + ' diperbarui.'
   });
-  window.closeModal();
-};
-
-window.openResetPassword = function (id) {
-  var u = window.appState.idx.user[id];
-  window.openModal(
-    '<div class="modal-head"><div class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#FEF3C7]"><i data-lucide="key-round" class="text-[#B45309]"></i></div><div class="flex-1"><h2 class="h2">Reset Kata Sandi</h2><p class="text-[13px] muted">' + window.esc(u.Nama_Lengkap) + ' (' + window.esc(u.Username) + ')</p></div><button class="btn btn-ghost btn-icon" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>' +
-    '<form onsubmit="window.handleResetPassword(event,\'' + window.jsq(id) + '\')" novalidate><div class="modal-body"><div id="rp-alert" class="form-alert hidden mb-3" role="alert"></div><div class="field"><label for="rp-pass" class="req">Kata sandi baru</label><input id="rp-pass" type="password" class="input" autocomplete="new-password" placeholder="min. 6 karakter"></div><p class="text-xs muted mt-2">Sampaikan kata sandi sementara ini secara langsung dan minta pengguna menggantinya di menu Settings.</p></div>' +
-    '<div class="modal-foot"><button type="button" class="btn btn-soft" onclick="window.closeModal()">Batal</button><button class="btn btn-primary" type="submit">Reset Sandi</button></div></form>', { width: 480 });
-};
-
-window.handleResetPassword = function (event, id) {
-  event.preventDefault();
-  var s = window.appState, u = s.idx.user[id], p = window.$id('rp-pass').value;
-  if (p.length < 6) { var al = window.$id('rp-alert'); al.textContent = 'Kata sandi minimal 6 karakter.'; al.classList.remove('hidden'); return; }
-  var payload = Object.assign({}, u, { Password: p });
-  delete payload.Login_Terakhir;
-  window.commit({
-    tables: ['users'],
-    apply: function () { if (!window.isGAS) s.db.users.forEach(function (x) { if (x.User_ID === id) x.Password = window.hashPwd(p); }); },
-    server: ['saveUser', payload, false],
-    success: 'Kata sandi ' + u.Nama_Lengkap + ' direset.'
-  });
-  window.closeModal();
-};
-
-window.toggleUser = function (id) {
-  var s = window.appState, u = s.idx.user[id];
-  if (id === s.currentUser.User_ID) { window.toast('error', 'Tidak dapat menonaktifkan akun sendiri.'); return; }
-  var rec = Object.assign({}, u, { Status: !u.Status });
-  var payload = Object.assign({}, rec); delete payload.Password; delete payload.Login_Terakhir;
-  var run = function () {
-    window.commit({
-      tables: ['users'],
-      apply: function () { s.db.users.forEach(function (x, i) { if (x.User_ID === id) s.db.users[i] = rec; }); },
-      server: ['saveUser', payload, false],
-      success: u.Nama_Lengkap + (rec.Status ? ' diaktifkan.' : ' dinonaktifkan - sesi aktifnya akan ditolak.')
-    });
-  };
-  if (!rec.Status) window.confirmDialog({ title: 'Nonaktifkan ' + u.Nama_Lengkap + '?', message: 'Pengguna tidak dapat login dan sesi aktifnya ditolak pada permintaan berikutnya. Data pengamatannya tetap tersimpan.', okText: 'Nonaktifkan', danger: true }).then(function (ok) { if (ok) run(); });
-  else run();
 };
 
 /* ============================= GENERIC EXPORTS ============================ */
@@ -15255,12 +15349,19 @@ window.webMasuk = function (username, password, fail, btn) {
     });
   }).catch(function (err) { pulih(); window.showLoginError('Koneksi ke server gagal: ' + ((err && err.message) || err)); });
 };
+/** Simpan data akun terbaru ke sesi di perangkat, supaya role & menu benar sejak layar pertama saat dibuka lagi */
+window.sesiPerbarui = function (user) {
+  [localStorage, sessionStorage].forEach(function (st) {
+    try { var x = JSON.parse(st.getItem(window.APP.sessKey) || 'null'); if (x && x.user && user && x.user.User_ID === user.User_ID) { x.user = user; st.setItem(window.APP.sessKey, JSON.stringify(x)); } } catch (e) {}
+  });
+};
 /** Situs GitHub Pages: tampilkan data tersimpan seketika, lalu cocokkan dengan server di latar */
 window.webBuka = function (raw) {
   var s = window.appState, WEB = window.SMARTIE_WEB;
   window.$id('login-view').classList.add('hidden');
   return WEB.awal.then(function (snap) {
-    s.currentUser = raw.user; s.token = raw.token; s.isAuth = true;
+    var saya = ((snap && snap.users) || []).filter(function (x) { return x.User_ID === raw.user.User_ID; })[0];   // data akun terakhir di perangkat
+    s.currentUser = saya ? Object.assign({}, raw.user, saya) : raw.user; s.token = raw.token; s.isAuth = true;
     s.db = window.normalizeDb(snap || {});
     window.enterApp();
     window.setSync(1);
@@ -15272,7 +15373,8 @@ window.webBuka = function (raw) {
         if (/SESSION_EXPIRED/.test(m) || !m) window.sessionExpired(); else window.toast('warn', 'Tidak dapat menghubungi server, menampilkan data cache. ' + m);
         return;
       }
-      s.currentUser = res.user;
+      s.currentUser = res.user; window.sesiPerbarui(res.user);
+      if (res.data && res.data.settings) s.settings = res.data.settings;   // daftar Owner / Super Admin berlaku bersama role
       window.webTerapkan(res.data, n0, !!snap);
       window.applyNavAccess();
     }, function (err) {
@@ -15292,6 +15394,8 @@ window.bootApp = function () {
   if (raw && raw.exp && raw.exp < Date.now()) { window.clearSession(); raw = null; }   // sesi tersimpan > 7 hari
   if (!raw || !raw.token) return;
   var s = window.appState;
+  // pengaturan terakhir (daftar Owner / Super Admin, grup line, manager) dipakai sejak layar pertama
+  if (!s.settings) try { s.settings = JSON.parse(localStorage.getItem('ctie_settings') || 'null'); } catch (e3) {}
   if (!window.isGAS) {
     var db = window.loadMockDb();
     var u = db.users.filter(function (x) { return x.User_ID === raw.user.User_ID; })[0];
@@ -15313,7 +15417,7 @@ window.bootApp = function () {
   window.callServer('checkSession', raw.token).then(function (res) {
     window.setSync(-1);
     if (!res || !res.success) { window.sessionExpired(); return; }
-    s.currentUser = res.user;
+    s.currentUser = res.user; window.sesiPerbarui(res.user);
     s.db = window.normalizeDb(res.data);
     s.lastSync = new Date();
     window.enterApp();
@@ -16657,7 +16761,7 @@ window.prodSave = function (p, name) {
     }
     return window.rwCall('rwSaveParsed', 'prod', p.rw, name).then(function (q) { X.daily = q.daily; return r; });
   }
-  return window.callServer('dpoSaveParsed', window.appState.token, p.date, p.lines, '', name, p.rw, !!(X.loaded && window.isSuperAdmin())).then(function (r) {
+  return window.callServer('dpoSaveParsed', window.appState.token, p.date, p.lines, '', name, p.rw, !!(X.loaded && window.canAccess('reward'))).then(function (r) {
     if (!r || !r.success) throw new Error((r && r.message) || 'Gagal menyimpan.');
     if (r.daily) X.daily = r.daily; else X.loaded = false;   // Reward System dimuat ulang saat dibuka
     return r;
@@ -27459,7 +27563,7 @@ window.supPctUploadRun = function () {
   window.pickLocalFiles('.xlsx,.xlsm,.xls', true, function (files) {
     files = Array.prototype.slice.call(files || []);
     if (!files.length) return;
-    var S = window.supPct, sup = window.isSuperAdmin(), parts = [], inv = [], bad = [];
+    var S = window.supPct, sup = window.canAccess('reward'), parts = [], inv = [], bad = [];
     window.toast('info', 'Membaca ' + files.map(function (f) { return f.name; }).join(', ') + '...');
     var cfgP = window.rw.loaded ? Promise.resolve(window.rw.cfg) : sup && window.isGAS ? window.callServer('rwGetConfig', window.appState.token).then(function (r) { if (!r || !r.success) throw new Error((r && r.message) || 'Gagal membaca pengaturan Reward System.'); return r.cfg; }) : Promise.resolve(rwDefaultConfig_());
     S.loading = true;
@@ -28947,6 +29051,84 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "Mengunduh data (pertama kali di perangkat ini)...": "Downloading data (first time on this device)...",
 "Data diambil dari Laporan Produksi yang di-upload di Reward System.": "Data comes from the Production Report uploaded in the Reward System.",
 "Data akan muncul setelah Laporan Produksi di-upload di Reward System. Riwayat style tetap ada di tab Summary.": "Data will appear after the Production Report is uploaded in the Reward System. Style history remains in the Summary tab.",
+"Semua Role": "All Roles",
+"Khusus Admin": "Admin only",
+"Semua hak, termasuk database dan mengatur Owner lain.": "Full rights, including the database and managing other Owners.",
+"Semua menu dan mengatur akses menu user lain.": "All menus and managing other users' menu access.",
+"Role akun sendiri tidak dapat diubah": "You cannot change your own role",
+"Anda tidak dapat mengubah role akun sendiri.": "You cannot change your own role.",
+"Hanya Owner yang dapat memberi atau mencabut status Owner.": "Only an Owner can grant or revoke Owner status.",
+"Hanya Super Admin yang dapat memberi atau mencabut status Super Admin.": "Only a Super Admin can grant or revoke Super Admin status.",
+"Klik kotak untuk membuka atau menutup menu.": "Click a box to open or close a menu.",
+"Klik nama untuk mengatur role, menu, line, dan akunnya.": "Click a name to set the role, menus, lines, and account.",
+"Klik nama untuk mengatur role, line, dan akunnya.": "Click a name to set the role, lines, and account.",
+"Aktif & Nonaktif": "Active & Inactive",
+"Super Admin & Owner": "Super Admin & Owner",
+"# akun": "{1} accounts",
+"Diatur khusus": "Custom",
+"Selalu mendapat semua menu, tidak perlu diatur.": "Always has every menu, nothing to set.",
+"Terbuka": "Open",
+"Tertutup": "Closed",
+"Tidak tersedia untuk role ini": "Not available for this role",
+"Klik angka di baris role untuk membuka atau menutup menu bagi semua user role itu.": "Click a number in a role row to open or close that menu for every user in the role.",
+"Angka di baris role adalah jumlah user yang menunya terbuka.": "The number in a role row is how many users have the menu open.",
+"# dari # menu terbuka": "{1} of {2} menus open",
+"# perubahan akses pada # user belum disimpan": "{1} access changes for {2} users not saved yet",
+"Batalkan": "Discard",
+"Simpan akses": "Save access",
+"Buka untuk semua Admin": "Open for every Admin",
+"Buka untuk semua Observer": "Open for every Observer",
+"Buka untuk semua Viewer": "Open for every Viewer",
+"Tutup untuk semua Admin": "Close for every Admin",
+"Tutup untuk semua Observer": "Close for every Observer",
+"Tutup untuk semua Viewer": "Close for every Viewer",
+"Setiap user harus punya minimal satu menu.": "Every user needs at least one menu.",
+"Akses menu # user disimpan.": "Menu access saved for {1} users.",
+"Umum": "General",
+"Analisis & Pengaturan": "Analysis & Settings",
+"Semua menu, dan mengatur akses user lain.": "Every menu, and sets access for other users.",
+"Mengelola data master, mutasi, dan user.": "Manages master data, mutations, and users.",
+"Merekam observasi CT dan mengatur layout.": "Records CT observations and arranges layouts.",
+"Hanya melihat dashboard dan laporan.": "Views the dashboard and reports only.",
+"Hanya Owner yang dapat mengubah akun Owner.": "Only an Owner can change an Owner account.",
+"Hanya Super Admin yang dapat mengubah akun Super Admin.": "Only a Super Admin can change a Super Admin account.",
+"Menu yang bisa dibuka": "Menus this user can open",
+"Line yang ditugaskan": "Assigned lines",
+"Data akun": "Account details",
+"Lihat": "Show",
+"Sembunyikan": "Hide",
+"Ubah role menjadi Admin dan simpan dulu sebelum menghapus": "Change the role to Admin and save before deleting",
+"Hapus Pengguna": "Delete User",
+"Tambah Pengguna": "Add User",
+"Simpan Perubahan": "Save Changes",
+"Tutup tanpa menyimpan?": "Close without saving?",
+"Tutup tanpa menyimpan": "Close without saving",
+"Perubahan pada user ini belum disimpan dan akan hilang.": "Changes to this user are not saved and will be lost.",
+"Owner selalu mendapat semua menu.": "An Owner always has every menu.",
+"Super Admin selalu mendapat semua menu.": "A Super Admin always has every menu.",
+"Semua menu": "Every menu",
+"Bawaan Admin": "Admin default",
+"Bawaan Observer": "Observer default",
+"Bawaan Viewer": "Viewer default",
+"Buka semua": "Open all",
+"Tutup semua": "Close all",
+"Salin menu dari user lain": "Copy menus from another user",
+"Menu disesuaikan ke bawaan role Admin.": "Menus were set to the Admin role default.",
+"Menu disesuaikan ke bawaan role Observer.": "Menus were set to the Observer role default.",
+"Menu disesuaikan ke bawaan role Viewer.": "Menus were set to the Viewer role default.",
+"Termasuk Persentase Proses, Persentase Cycle Time, dan MP Calculation": "Includes Process Percentage, Cycle Time Percentage, and MP Calculation",
+"Tidak tersedia untuk role Admin:": "Not available for the Admin role:",
+"Tidak tersedia untuk role Observer:": "Not available for the Observer role:",
+"Tidak tersedia untuk role Viewer:": "Not available for the Viewer role:",
+"Akses menu hanya dapat diubah Super Admin.": "Only a Super Admin can change menu access.",
+"Nama lengkap wajib diisi.": "Full name is required.",
+"Tidak ada perubahan akses.": "There are no access changes.",
+"User tidak ditemukan.": "User not found.",
+"Akun Super Admin selalu mendapat semua menu.": "Super Admin accounts always have every menu.",
+"Filter role": "Role filter",
+"1 akun": "1 account",
+"1 perubahan akses pada 1 user belum disimpan": "1 access change for 1 user not saved yet",
+"Owner": "Owner",
 "Semua Style (Master)": "All Styles (Master)",
 "Style Jalan (Status J)": "Running Styles (Status J)",
 "Style yang Jalan (Status J)": "Running Styles (Status J)",
@@ -29841,6 +30023,84 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "Mengunduh data (pertama kali di perangkat ini)...": "\ub370\uc774\ud130 \ub2e4\uc6b4\ub85c\ub4dc \uc911 (\uc774 \uae30\uae30\uc5d0\uc11c \ucc98\uc74c)...",
 "Data diambil dari Laporan Produksi yang di-upload di Reward System.": "\ub370\uc774\ud130\ub294 Reward System\uc5d0 \uc5c5\ub85c\ub4dc\ub41c \uc0dd\uc0b0 \ubcf4\uace0\uc11c\uc5d0\uc11c \uac00\uc838\uc635\ub2c8\ub2e4.",
 "Data akan muncul setelah Laporan Produksi di-upload di Reward System. Riwayat style tetap ada di tab Summary.": "Reward System\uc5d0 \uc0dd\uc0b0 \ubcf4\uace0\uc11c\ub97c \uc5c5\ub85c\ub4dc\ud558\uba74 \ub370\uc774\ud130\uac00 \ud45c\uc2dc\ub429\ub2c8\ub2e4. \uc2a4\ud0c0\uc77c \uc774\ub825\uc740 Summary \ud0ed\uc5d0 \uadf8\ub300\ub85c \uc788\uc2b5\ub2c8\ub2e4.",
+"Semua Role": "\ubaa8\ub4e0 \uc5ed\ud560",
+"Khusus Admin": "\uad00\ub9ac\uc790 \uc804\uc6a9",
+"Semua hak, termasuk database dan mengatur Owner lain.": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uc640 \ub2e4\ub978 Owner \uad00\ub9ac\ub97c \ud3ec\ud568\ud55c \ubaa8\ub4e0 \uad8c\ud55c.",
+"Semua menu dan mengatur akses menu user lain.": "\ubaa8\ub4e0 \uba54\ub274 \ubc0f \ub2e4\ub978 \uc0ac\uc6a9\uc790\uc758 \uba54\ub274 \uc811\uadfc \uad8c\ud55c \uad00\ub9ac.",
+"Role akun sendiri tidak dapat diubah": "\ubcf8\uc778 \uacc4\uc815\uc758 \uc5ed\ud560\uc740 \ubcc0\uacbd\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4",
+"Anda tidak dapat mengubah role akun sendiri.": "\ubcf8\uc778 \uacc4\uc815\uc758 \uc5ed\ud560\uc740 \ubcc0\uacbd\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"Hanya Owner yang dapat memberi atau mencabut status Owner.": "Owner\ub9cc Owner \uad8c\ud55c\uc744 \ubd80\uc5ec\ud558\uac70\ub098 \ud574\uc81c\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Hanya Super Admin yang dapat memberi atau mencabut status Super Admin.": "Super Admin\ub9cc Super Admin \uad8c\ud55c\uc744 \ubd80\uc5ec\ud558\uac70\ub098 \ud574\uc81c\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Klik kotak untuk membuka atau menutup menu.": "\uc0c1\uc790\ub97c \ud074\ub9ad\ud558\uba74 \uba54\ub274\ub97c \uc5f4\uac70\ub098 \ub2eb\uc2b5\ub2c8\ub2e4.",
+"Klik nama untuk mengatur role, menu, line, dan akunnya.": "\uc774\ub984\uc744 \ud074\ub9ad\ud558\uba74 \uc5ed\ud560, \uba54\ub274, \ub77c\uc778, \uacc4\uc815\uc744 \uc124\uc815\ud569\ub2c8\ub2e4.",
+"Klik nama untuk mengatur role, line, dan akunnya.": "\uc774\ub984\uc744 \ud074\ub9ad\ud558\uba74 \uc5ed\ud560, \ub77c\uc778, \uacc4\uc815\uc744 \uc124\uc815\ud569\ub2c8\ub2e4.",
+"Aktif & Nonaktif": "\ud65c\uc131 \ubc0f \ube44\ud65c\uc131",
+"Super Admin & Owner": "\uc288\ud37c \uad00\ub9ac\uc790 \ubc0f \uc18c\uc720\uc790",
+"# akun": "\uacc4\uc815 {1}\uac1c",
+"Diatur khusus": "\uac1c\ubcc4 \uc124\uc815",
+"Selalu mendapat semua menu, tidak perlu diatur.": "\ud56d\uc0c1 \ubaa8\ub4e0 \uba54\ub274\ub97c \uc0ac\uc6a9\ud560 \uc218 \uc788\uc5b4 \uc124\uc815\uc774 \ud544\uc694 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"Terbuka": "\uc5f4\ub9bc",
+"Tertutup": "\ub2eb\ud798",
+"Tidak tersedia untuk role ini": "\uc774 \uc5ed\ud560\uc5d0\uc11c\ub294 \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc74c",
+"Klik angka di baris role untuk membuka atau menutup menu bagi semua user role itu.": "\uc5ed\ud560 \ud589\uc758 \uc22b\uc790\ub97c \ud074\ub9ad\ud558\uba74 \ud574\ub2f9 \uc5ed\ud560\uc758 \ubaa8\ub4e0 \uc0ac\uc6a9\uc790\uc5d0\uac8c \uba54\ub274\ub97c \uc5f4\uac70\ub098 \ub2eb\uc2b5\ub2c8\ub2e4.",
+"Angka di baris role adalah jumlah user yang menunya terbuka.": "\uc5ed\ud560 \ud589\uc758 \uc22b\uc790\ub294 \ud574\ub2f9 \uba54\ub274\uac00 \uc5f4\ub9b0 \uc0ac\uc6a9\uc790 \uc218\uc785\ub2c8\ub2e4.",
+"# dari # menu terbuka": "\uba54\ub274 {2}\uac1c \uc911 {1}\uac1c \uc5f4\ub9bc",
+"# perubahan akses pada # user belum disimpan": "\uc0ac\uc6a9\uc790 {2}\uba85\uc758 \uc811\uadfc \uad8c\ud55c \ubcc0\uacbd {1}\uac74\uc774 \uc800\uc7a5\ub418\uc9c0 \uc54a\uc74c",
+"Batalkan": "\ucde8\uc18c",
+"Simpan akses": "\uc811\uadfc \uad8c\ud55c \uc800\uc7a5",
+"Buka untuk semua Admin": "\ubaa8\ub4e0 \uad00\ub9ac\uc790\uc5d0\uac8c \uc5f4\uae30",
+"Buka untuk semua Observer": "\ubaa8\ub4e0 \uad00\uce21\uc790\uc5d0\uac8c \uc5f4\uae30",
+"Buka untuk semua Viewer": "\ubaa8\ub4e0 \uc5f4\ub78c\uc790\uc5d0\uac8c \uc5f4\uae30",
+"Tutup untuk semua Admin": "\ubaa8\ub4e0 \uad00\ub9ac\uc790\uc5d0\uac8c \ub2eb\uae30",
+"Tutup untuk semua Observer": "\ubaa8\ub4e0 \uad00\uce21\uc790\uc5d0\uac8c \ub2eb\uae30",
+"Tutup untuk semua Viewer": "\ubaa8\ub4e0 \uc5f4\ub78c\uc790\uc5d0\uac8c \ub2eb\uae30",
+"Setiap user harus punya minimal satu menu.": "\ubaa8\ub4e0 \uc0ac\uc6a9\uc790\uc5d0\uac8c \uba54\ub274\uac00 \ud558\ub098 \uc774\uc0c1 \uc788\uc5b4\uc57c \ud569\ub2c8\ub2e4.",
+"Akses menu # user disimpan.": "\uc0ac\uc6a9\uc790 {1}\uba85\uc758 \uba54\ub274 \uc811\uadfc \uad8c\ud55c\uc774 \uc800\uc7a5\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+"Umum": "\uc77c\ubc18",
+"Analisis & Pengaturan": "\ubd84\uc11d \ubc0f \uc124\uc815",
+"Semua menu, dan mengatur akses user lain.": "\ubaa8\ub4e0 \uba54\ub274 \uc0ac\uc6a9 \ubc0f \ub2e4\ub978 \uc0ac\uc6a9\uc790\uc758 \uc811\uadfc \uad8c\ud55c \uc124\uc815.",
+"Mengelola data master, mutasi, dan user.": "\ub9c8\uc2a4\ud130 \ub370\uc774\ud130, \uc774\ub3d9, \uc0ac\uc6a9\uc790\ub97c \uad00\ub9ac\ud569\ub2c8\ub2e4.",
+"Merekam observasi CT dan mengatur layout.": "CT \uad00\uce21\uc744 \uae30\ub85d\ud558\uace0 \ub808\uc774\uc544\uc6c3\uc744 \uc124\uc815\ud569\ub2c8\ub2e4.",
+"Hanya melihat dashboard dan laporan.": "\ub300\uc2dc\ubcf4\ub4dc\uc640 \ubcf4\uace0\uc11c\ub9cc \uc870\ud68c\ud569\ub2c8\ub2e4.",
+"Hanya Owner yang dapat mengubah akun Owner.": "\uc18c\uc720\uc790 \uacc4\uc815\uc740 \uc18c\uc720\uc790\ub9cc \ubcc0\uacbd\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Hanya Super Admin yang dapat mengubah akun Super Admin.": "\uc288\ud37c \uad00\ub9ac\uc790 \uacc4\uc815\uc740 \uc288\ud37c \uad00\ub9ac\uc790\ub9cc \ubcc0\uacbd\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Menu yang bisa dibuka": "\uc5f4 \uc218 \uc788\ub294 \uba54\ub274",
+"Line yang ditugaskan": "\ub2f4\ub2f9 \ub77c\uc778",
+"Data akun": "\uacc4\uc815 \uc815\ubcf4",
+"Lihat": "\ubcf4\uae30",
+"Sembunyikan": "\uc228\uae30\uae30",
+"Ubah role menjadi Admin dan simpan dulu sebelum menghapus": "\uc0ad\uc81c\ud558\uae30 \uc804\uc5d0 \uc5ed\ud560\uc744 \uad00\ub9ac\uc790\ub85c \ubcc0\uacbd\ud558\uace0 \uc800\uc7a5\ud558\uc138\uc694",
+"Hapus Pengguna": "\uc0ac\uc6a9\uc790 \uc0ad\uc81c",
+"Tambah Pengguna": "\uc0ac\uc6a9\uc790 \ucd94\uac00",
+"Simpan Perubahan": "\ubcc0\uacbd \uc0ac\ud56d \uc800\uc7a5",
+"Tutup tanpa menyimpan?": "\uc800\uc7a5\ud558\uc9c0 \uc54a\uace0 \ub2eb\uc744\uae4c\uc694?",
+"Tutup tanpa menyimpan": "\uc800\uc7a5\ud558\uc9c0 \uc54a\uace0 \ub2eb\uae30",
+"Perubahan pada user ini belum disimpan dan akan hilang.": "\uc774 \uc0ac\uc6a9\uc790\uc758 \ubcc0\uacbd \uc0ac\ud56d\uc774 \uc800\uc7a5\ub418\uc9c0 \uc54a\uc558\uc73c\uba70 \uc0ac\ub77c\uc9d1\ub2c8\ub2e4.",
+"Owner selalu mendapat semua menu.": "\uc18c\uc720\uc790\ub294 \ud56d\uc0c1 \ubaa8\ub4e0 \uba54\ub274\ub97c \uc0ac\uc6a9\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Super Admin selalu mendapat semua menu.": "\uc288\ud37c \uad00\ub9ac\uc790\ub294 \ud56d\uc0c1 \ubaa8\ub4e0 \uba54\ub274\ub97c \uc0ac\uc6a9\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Semua menu": "\ubaa8\ub4e0 \uba54\ub274",
+"Bawaan Admin": "\uad00\ub9ac\uc790 \uae30\ubcf8\uac12",
+"Bawaan Observer": "\uad00\uce21\uc790 \uae30\ubcf8\uac12",
+"Bawaan Viewer": "\uc5f4\ub78c\uc790 \uae30\ubcf8\uac12",
+"Buka semua": "\ubaa8\ub450 \uc5f4\uae30",
+"Tutup semua": "\ubaa8\ub450 \ub2eb\uae30",
+"Salin menu dari user lain": "\ub2e4\ub978 \uc0ac\uc6a9\uc790\uc758 \uba54\ub274 \ubcf5\uc0ac",
+"Menu disesuaikan ke bawaan role Admin.": "\uba54\ub274\uac00 \uad00\ub9ac\uc790 \uc5ed\ud560\uc758 \uae30\ubcf8\uac12\uc73c\ub85c \uc124\uc815\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+"Menu disesuaikan ke bawaan role Observer.": "\uba54\ub274\uac00 \uad00\uce21\uc790 \uc5ed\ud560\uc758 \uae30\ubcf8\uac12\uc73c\ub85c \uc124\uc815\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+"Menu disesuaikan ke bawaan role Viewer.": "\uba54\ub274\uac00 \uc5f4\ub78c\uc790 \uc5ed\ud560\uc758 \uae30\ubcf8\uac12\uc73c\ub85c \uc124\uc815\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+"Termasuk Persentase Proses, Persentase Cycle Time, dan MP Calculation": "\uacf5\uc815 \ube44\uc728, \uc0ac\uc774\ud074 \ud0c0\uc784 \ube44\uc728, MP \uacc4\uc0b0 \ud3ec\ud568",
+"Tidak tersedia untuk role Admin:": "\uad00\ub9ac\uc790 \uc5ed\ud560\uc5d0\uc11c \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc74c:",
+"Tidak tersedia untuk role Observer:": "\uad00\uce21\uc790 \uc5ed\ud560\uc5d0\uc11c \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc74c:",
+"Tidak tersedia untuk role Viewer:": "\uc5f4\ub78c\uc790 \uc5ed\ud560\uc5d0\uc11c \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc74c:",
+"Akses menu hanya dapat diubah Super Admin.": "\uba54\ub274 \uc811\uadfc \uad8c\ud55c\uc740 \uc288\ud37c \uad00\ub9ac\uc790\ub9cc \ubcc0\uacbd\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Nama lengkap wajib diisi.": "\uc131\uba85\uc744 \uc785\ub825\ud558\uc138\uc694.",
+"Tidak ada perubahan akses.": "\uc811\uadfc \uad8c\ud55c \ubcc0\uacbd \uc0ac\ud56d\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"User tidak ditemukan.": "\uc0ac\uc6a9\uc790\ub97c \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
+"Akun Super Admin selalu mendapat semua menu.": "\uc288\ud37c \uad00\ub9ac\uc790 \uacc4\uc815\uc740 \ud56d\uc0c1 \ubaa8\ub4e0 \uba54\ub274\ub97c \uc0ac\uc6a9\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Filter role": "\uc5ed\ud560 \ud544\ud130",
+"1 akun": "\uacc4\uc815 1\uac1c",
+"1 perubahan akses pada 1 user belum disimpan": "\uc0ac\uc6a9\uc790 1\uba85\uc758 \uc811\uadfc \uad8c\ud55c \ubcc0\uacbd 1\uac74\uc774 \uc800\uc7a5\ub418\uc9c0 \uc54a\uc74c",
+"Owner": "\uc18c\uc720\uc790",
 "Semua Style (Master)": "\uc804\uccb4 \uc2a4\ud0c0\uc77c (\ub9c8\uc2a4\ud130)",
 "Style Jalan (Status J)": "\uac00\ub3d9 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
 "Style yang Jalan (Status J)": "\uac00\ub3d9 \uc911\uc778 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
@@ -30670,6 +30930,7 @@ RULES_X = [
     try {
       var cs = document.querySelectorAll('select.cbx-native');
       for (var ci = 0; ci < cs.length; ci++) if (cs[ci]._cbxSync) cs[ci]._cbxSync();
+      if (window.appState && window.appState.isAuth && window.appState.ui.section === 'users') window.renderUsers();
       if (window.supPctFit) setTimeout(function () { window.supPctFit('pp'); window.supPctFit('pc'); }, 60);
       var sec = (String(location.hash || '').match(/^#\/(\w+)/) || [])[1], st = window.SECTION_TITLES && sec && window.SECTION_TITLES[sec];
       if (st) document.title = (l === 'id' ? st : (tr(st, l) || st)) + ' - Smart IE';
