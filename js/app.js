@@ -1277,7 +1277,7 @@ window.SECTION_TITLES = {
   perf: 'Performa Karyawan', mutasi: 'Mutasi Line', users: 'Manajemen User'
 };
 /* Akses menu per user: ACCESS = bawaan per role; MENU_MAX = menu yang boleh diberikan Super Admin per role */
-window.MENU_ORDER = ['dashboard', 'master', 'stopwatch', 'layout', 'report', 'dpo', 'prod', 'bank', 'obs_sup', 'rep_sup', 'bank_sup', 'perf', 'mutasi', 'users'];
+window.MENU_ORDER = ['dashboard', 'master', 'stopwatch', 'layout', 'report', 'bank', 'obs_sup', 'rep_sup', 'bank_sup', 'dpo', 'prod', 'perf', 'mutasi', 'users'];
 window.MENU_MAX = {
   Admin: window.MENU_ORDER.slice(),
   Observer: ['dashboard', 'master', 'stopwatch', 'layout', 'report', 'dpo', 'prod', 'bank', 'obs_sup', 'rep_sup', 'bank_sup', 'perf'],
@@ -1331,7 +1331,7 @@ window.canAccess = function (sec) {
   return !!(u && window.ACCESS[sec] && window.userMenus(u).indexOf(sec) > -1);
 };
 window.NAV_GROUPS = {
-  line: ['stopwatch', 'layout', 'report', 'dpo', 'bank'],
+  line: ['stopwatch', 'layout', 'report', 'bank'],
   sup: ['obs_sup', 'rep_sup', 'pct_proc', 'pct_ct', 'mp_sup', 'bank_sup']
 };
 window.toggleNavGroup = function (key, forceOpen) {
