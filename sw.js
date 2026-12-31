@@ -1,5 +1,5 @@
 /* Smart IE - aplikasi tetap terbuka tanpa sinyal. Data API tidak pernah disimpan di sini. */
-var VERSI = 'smartie-cf7ee8bfa2';
+var VERSI = 'smartie-3cc30b0110';
 var BERKAS = ["./", "css/app.css", "img/ikon-192.png", "img/ikon-512.png", "index.html", "js/api.js", "js/app.js", "js/config.js", "js/hak-cipta.js", "lib/chart.js", "lib/exceljs.js", "lib/html2canvas.js", "lib/jspdf.js", "lib/lucide.js", "lib/xlsx.js", "manifest.json"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(BERKAS.map(function (u) { return new Request(u, { cache: 'reload' }); })); }));

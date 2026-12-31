@@ -1727,7 +1727,10 @@ window.dbWaktu = function (ms) {
 window.dbPanelMuat = function () {
   return window.callServer('getDbStatus', window.appState.token).then(function (r) {
     if (!r.success) throw new Error(r.message);
-    window.dbPanel.st = r; window.dbPanelGambar(); return r;
+    // proses di server sudah berhenti (mis. batas waktu Google) tetapi balasannya tidak datang
+    var P = window.dbPanel; P.diam = P.sibuk && !r.tugas ? (P.diam || 0) + 1 : 0;
+    if (P.diam > 7) { P.sibuk = false; P.diam = 0; clearInterval(P.timer); if (!r.supabase) window.toast('warn', 'Proses di server berhenti. Tekan tombolnya sekali lagi untuk melanjutkan.'); }
+    P.st = r; window.dbPanelGambar(); return r;
   }).catch(function (e) {
     var el = window.$id('db-panel'); if (el && !window.dbPanel.st) el.innerHTML = '<div class="form-alert" role="alert">' + window.esc(String(e && e.message || e)) + '</div>';
   });
@@ -28942,6 +28945,8 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "email dan WhatsApp belum diisi.": "email and WhatsApp are not filled in.",
 "Riwayat": "History",
 "Email": "Email",
+"Semua tabel sudah tersalin, tinggal langkah terakhir. Tekan Pindah ke Supabase sekali lagi.": "All tables are copied, only the last step remains. Press Move to Supabase again.",
+"Proses di server berhenti. Tekan tombolnya sekali lagi untuk melanjutkan.": "The server process stopped. Press the button again to continue.",
 "Semua Style (Master)": "All Styles (Master)",
 "Style Jalan (Status J)": "Running Styles (Status J)",
 "Style yang Jalan (Status J)": "Running Styles (Status J)",
@@ -29831,6 +29836,8 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "email dan WhatsApp belum diisi.": "\uc774\uba54\uc77c\uacfc WhatsApp\uc774 \uc785\ub825\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4.",
 "Riwayat": "\uae30\ub85d",
 "Email": "\uc774\uba54\uc77c",
+"Semua tabel sudah tersalin, tinggal langkah terakhir. Tekan Pindah ke Supabase sekali lagi.": "\ubaa8\ub4e0 \ud14c\uc774\ube14\uc774 \ubcf5\uc0ac\ub418\uc5c8\uace0 \ub9c8\uc9c0\ub9c9 \ub2e8\uacc4\ub9cc \ub0a8\uc558\uc2b5\ub2c8\ub2e4. Supabase\ub85c \uc804\ud658\uc744 \ub2e4\uc2dc \ub204\ub974\uc138\uc694.",
+"Proses di server berhenti. Tekan tombolnya sekali lagi untuk melanjutkan.": "\uc11c\ubc84 \uc791\uc5c5\uc774 \uc911\ub2e8\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \uacc4\uc18d\ud558\ub824\uba74 \ubc84\ud2bc\uc744 \ub2e4\uc2dc \ub204\ub974\uc138\uc694.",
 "Semua Style (Master)": "\uc804\uccb4 \uc2a4\ud0c0\uc77c (\ub9c8\uc2a4\ud130)",
 "Style Jalan (Status J)": "\uac00\ub3d9 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
 "Style yang Jalan (Status J)": "\uac00\ub3d9 \uc911\uc778 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
@@ -30305,6 +30312,7 @@ RULES_X = [
 [new RegExp("^(.*?) \\- Database kembali ke spreadsheet: (.*?) tabel, semua sel sudah dicocokkan\\. \\((.*?)\\)$"), "$<1> - The database is back on the spreadsheet: $<2> tables, every cell checked. ($<3>)", "$<1> - \ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ubcf5\uadc0\ub428: \ud14c\uc774\ube14 $<2>\uac1c, \ubaa8\ub4e0 \uc140 \ub300\uc870 \uc644\ub8cc. ($<3>)"],
 [new RegExp("^(.*?) \\- Kembali ke spreadsheet memakai salinan (.*?)\\. Data yang disimpan setelah itu masih ada di Supabase\\. \\((.*?)\\)$"), "$<1> - Returned to the spreadsheet using the copy from $<2>. Data saved after that is still in Supabase. ($<3>)", "$<1> - $<2> \ubcf5\uc0ac\ubcf8\uc73c\ub85c \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\uc5d0 \ubcf5\uadc0\ud568. \uc774\ud6c4 \uc800\uc7a5\ub41c \ub370\uc774\ud130\ub294 Supabase\uc5d0 \ub0a8\uc544 \uc788\uc2b5\ub2c8\ub2e4. ($<3>)"],
 [new RegExp("^Email: (.*?)$"), "Email: $<1>", "\uc774\uba54\uc77c: $<1>"],
+[new RegExp("^Mencocokkan (.*?) \\((.*?)/(.*?)\\)$"), "Checking $<1> ($<2>/$<3>)", "$<1> \ub300\uc870 \uc911 ($<2>/$<3>)"],
 [new RegExp("^([\\d.,]+) style jalan belum punya CT$"), "$<1> running styles have no CT yet", "\uac00\ub3d9 \uc2a4\ud0c0\uc77c $<1>\uac1c\uc5d0 CT\uac00 \uc5c6\uc2b5\ub2c8\ub2e4"],
 [new RegExp("^RATA\\-RATA GLOBAL \\(\u00f7 (.*?) J\\)$"), "GLOBAL AVERAGE (\u00f7 $<1> J)", "\uc804\uccb4 \ud3c9\uade0 (\u00f7 $<1> J)"],
 [new RegExp("^1 style = ([\\d.,]+) proses$"), "1 style = $<1> processes", "\uc2a4\ud0c0\uc77c 1\uac1c = \uacf5\uc815 $<1>\uac1c"],
