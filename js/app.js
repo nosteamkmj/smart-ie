@@ -1447,7 +1447,7 @@ window.handleLogin = function (event) {
 };
 
 /** Bahasa default saat login: username tertentu (tim Korea) -> KR, selain itu -> ID. Setelah login tetap bisa diganti. */
-window.KR_DEFAULT_USERS = ["64a7b4609a1f2eac", "8e1835d843d989a6", "979c4cab12e7cf83"];
+window.KR_DEFAULT_USERS = ["64a7b4609a1f2eac", "8e1835d843d989a6", "39a918ae3fce7c12", "979c4cab12e7cf83", "4c424b9d2ded6868"];
 window.loginDefaultLang = function (user) {
   var un = String((user && user.Username) || (window.$id('login-username') || {}).value || '').trim().toLowerCase();
   if (window.KR_DEFAULT_USERS.indexOf(window.sha256('bahasa|' + un).slice(0, 16)) > -1) return 'ko';
@@ -3473,8 +3473,16 @@ window.swPosInput = function () {
   window.swPosHint();
   window.swPersist();
 };
+/** Tipe mesin wajib terisi; "-" atau tanda baca saja dianggap kosong */
+window.mesinIsi = function (v) { v = String(v == null ? '' : v).trim(); return /[A-Za-z0-9\u00c0-\uffff]/.test(v) ? v : ''; };
+window.mesinWajib = function (v, id) {
+  if (window.mesinIsi(v)) return true;
+  window.toast('error', id === 'so-mesin' ? 'Tipe Mesin wajib diisi. Untuk proses tanpa mesin, tulis MANUAL.' : 'Tipe Mesin wajib diisi. Untuk proses tanpa mesin, tulis HELPER.');
+  var f = window.$id(id); if (f) { f.classList.add('err'); f.focus(); }
+  return false;
+};
 window.swMesinInput = function () {
-  var sw = window.appState.sw, el = window.$id('sw-mesin');
+  var sw = window.appState.sw, el = window.$id('sw-mesin'); el.classList.remove('err');
   sw.mesin = el.value.toUpperCase();
   var k = sw.mesin.trim();
   var known = !k || window.appState.db.mesin.some(function (m) { return m.Tipe_Mesin.toUpperCase() === k; });
@@ -3504,7 +3512,7 @@ window.swAutofillMeta = function () {
     if (!last || key > last.key) last = { key: key, pos: r.Posisi, mesin: r.Tipe_Mesin };
   });
   if (!sw.posisi && last && last.pos) sw.posisi = last.pos;
-  if (!sw.mesin) sw.mesin = (last && last.mesin) || p.Tipe_Mesin || '';
+  if (!window.mesinIsi(sw.mesin)) sw.mesin = window.mesinIsi(last && last.mesin) || window.mesinIsi(p.Tipe_Mesin);
 };
 /** Pilihan sub komponen untuk proses manual: dipilih dari kelompok yang sudah ada di style (agar tidak terpisah); "baru" hanya jika memang kelompok baru. */
 window.swSubsOfStyle = function (styleK) {
@@ -3949,6 +3957,7 @@ window.swSave = function () {
   var posisi = window.normPosisi(sw.posisi), mesin = String(sw.mesin || '').trim().toUpperCase();
   if (posisi && !window.POSISI_RE.test(posisi)) { window.toast('error', 'Format posisi salah. Gunakan A-D diikuti angka 1-18, cth: C12.'); window.$id('sw-pos').focus(); return; }
   if (!style) { window.toast('error', 'Style wajib diisi sebelum menyimpan.'); window.$id('sw-style').focus(); return; }
+  if (!window.mesinWajib(mesin, 'sw-mesin')) return;
   var newProc = null, procId = sw.procId, shifts = [];
   if (sw.manual) {
     var mName = String(sw.manualName || '').trim();
@@ -12960,7 +12969,7 @@ window.openSessionDetail = function (id, keepEdit) {
       '<div class="flex flex-wrap justify-between gap-2 p-3 rounded-xl bg-[#F2F7F4] text-[13.5px]"><span class="flex items-center gap-2"><i data-lucide="contact" class="i-sm muted"></i><b>' + window.esc(window.userName(x.userId)) + '</b> <span class="muted">(observer)</span></span><span class="flex items-center gap-2"><i data-lucide="user-round" class="i-sm muted"></i>Operator: <b>' + window.esc(window.opLabelOf(x.operator, x.operator2) || '-') + '</b></span><span class="flex items-center gap-2 muted tnum"><i data-lucide="clock" class="i-sm"></i>' + window.fmtDate(x.tanggal) + ' &middot; ' + x.start.substring(0, 8) + ' - ' + x.end.substring(0, 8) + '</span></div>' +
       (edit ? '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3"><div class="field"><label for="bk-op">Nama Operator</label><input id="bk-op" class="input" maxlength="80" value="' + window.esc(edit.operator) + '" oninput="window.appState.ui.bankEdit.operator=this.value"></div>' +
         '<div class="field"><label for="bk-pos">Posisi</label><input id="bk-pos" class="input font-mono uppercase" maxlength="3" value="' + window.esc(edit.posisi) + '" placeholder="cth: C12" oninput="window.appState.ui.bankEdit.posisi=this.value"></div>' +
-        '<div class="field"><label for="bk-mesin">Tipe Mesin</label><input id="bk-mesin" class="input font-mono uppercase" list="bk-mesin-list" maxlength="60" value="' + window.esc(edit.mesin) + '" oninput="window.appState.ui.bankEdit.mesin=this.value"><datalist id="bk-mesin-list">' + window.mesinOptions() + '</datalist></div></div>' :
+        '<div class="field"><label for="bk-mesin" class="req">Tipe Mesin</label><input id="bk-mesin" class="input font-mono uppercase" list="bk-mesin-list" maxlength="60" value="' + window.esc(edit.mesin) + '" oninput="window.appState.ui.bankEdit.mesin=this.value"><datalist id="bk-mesin-list">' + window.mesinOptions() + '</datalist></div></div>' :
         ((x.posisi || x.mesin) ? '<div class="flex flex-wrap gap-2">' + (x.posisi ? '<span class="chip-line"><i data-lucide="map-pin" class="i-sm"></i>Posisi ' + window.esc(x.posisi) + '</span>' : '') + (x.mesin ? '<span class="chip-line"><i data-lucide="cog" class="i-sm"></i>' + window.esc(x.mesin) + '</span>' : '') + '</div>' : '')) +
       '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">' +
         '<div class="card p-3"><div class="label-caps">Total Siklus</div><div class="text-2xl font-bold tnum mt-1">' + x.n + '</div></div>' +
@@ -13061,6 +13070,7 @@ window.bankSaveEdit = function () {
   if (!opr) { window.toast('error', 'Nama operator tidak boleh kosong.'); return; }
   var pos = window.normPosisi(e.posisi), msn = String(e.mesin || '').trim().toUpperCase();
   if (pos && !window.POSISI_RE.test(pos)) { window.toast('error', 'Format posisi salah. Gunakan A-D diikuti angka 1-18, cth: C12.'); return; }
+  if (!window.mesinWajib(msn, 'bk-mesin')) return;
   sorted.forEach(function (r) { upd[r.Raw_ID].Nama_Operator = opr; upd[r.Raw_ID].Posisi = pos; upd[r.Raw_ID].Tipe_Mesin = msn; });
   window.commit({
     tables: ['raw'],
@@ -21729,7 +21739,7 @@ window.supObsPickProc = function (pid) {
   if (!p) return;
   o.procId = p.Process_ID; o.procQ = p.Nama_Proses; o.manual = false; o.newSub = '';
   o.dept = p.Departemen || o.dept || '';
-  o.mesin = p.Tipe_Mesin || '';
+  o.mesin = window.mesinIsi(p.Tipe_Mesin);
   o.unit = p.Total_Unit || ''; window.$id('so-unit').value = o.unit;
   // Qty Jig/Meja & Pemakaian per Tas dari master (bank data) terisi otomatis, tetap bisa diubah observer
   if (window.supIsHtl(o.dept)) {
@@ -21871,6 +21881,7 @@ window.supObsSave = function () {
   o.note = window.$id('so-note').value.trim();
   var proc = window.supObsCurProc();
   if (!o.style || !proc) { window.toast('error', 'Pilih Style dan Nama Proses Supply.'); return; }
+  if (!window.mesinWajib(o.mesin, 'so-mesin')) return;
   if (proc._new) {
     proc.Departemen = window.supDeptNorm(o.dept); proc.Tipe_Mesin = o.mesin;
     if (!proc.Departemen) { window.toast('error', 'Pilih Departemen untuk proses baru.'); return; }
@@ -22035,7 +22046,7 @@ window.renderObsSup = function () {
   var deptVal = window.supDeptNorm(o.dept || (proc ? proc.Departemen : '') || '');
   if (!o.dept && deptVal) o.dept = deptVal;
   if (window.$id('so-dept')) window.$id('so-dept').innerHTML = window.supDeptOptions(deptVal, '-- Pilih Departemen --');
-  if (document.activeElement !== window.$id('so-mesin')) window.$id('so-mesin').value = o.mesin || (proc ? proc.Tipe_Mesin : '') || '';
+  if (document.activeElement !== window.$id('so-mesin')) window.$id('so-mesin').value = o.mesin || window.mesinIsi(proc && proc.Tipe_Mesin);
   if (document.activeElement !== window.$id('so-note')) window.$id('so-note').value = o.note || '';
 
   window.$id('sup-edit-badge').classList.toggle('hidden', !o.editSesiId);
@@ -29306,6 +29317,8 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "Kata sandi baru tidak boleh sama dengan kata sandi sebelumnya.": "The new password must not be the same as a previous password.",
 "Server belum bisa dihubungi. Kata sandi belum diganti.": "The server cannot be reached. The password has not been changed.",
 "JENIS MESIN": "MACHINE TYPE",
+"Tipe Mesin wajib diisi. Untuk proses tanpa mesin, tulis MANUAL.": "Machine Type is required. For a process without a machine, type MANUAL.",
+"Tipe Mesin wajib diisi. Untuk proses tanpa mesin, tulis HELPER.": "Machine Type is required. For a process without a machine, type HELPER.",
 "Hapus dari Database": "Delete from Database",
 "Hanya Super Admin yang dapat menghapus.": "Only Super Admin can delete.",
 "Tidak ada style yang perlu dihapus.": "No styles need to be deleted.",
@@ -30302,6 +30315,8 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "Kata sandi baru tidak boleh sama dengan kata sandi sebelumnya.": "\uc0c8 \ube44\ubc00\ubc88\ud638\ub294 \uc774\uc804 \ube44\ubc00\ubc88\ud638\uc640 \uac19\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
 "Server belum bisa dihubungi. Kata sandi belum diganti.": "\uc11c\ubc84\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \ube44\ubc00\ubc88\ud638\uac00 \ubcc0\uacbd\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4.",
 "JENIS MESIN": "\uae30\uacc4 \uc720\ud615",
+"Tipe Mesin wajib diisi. Untuk proses tanpa mesin, tulis MANUAL.": "\uae30\uacc4 \uc720\ud615\uc740 \ud544\uc218\uc785\ub2c8\ub2e4. \uae30\uacc4\ub97c \uc0ac\uc6a9\ud558\uc9c0 \uc54a\ub294 \uacf5\uc815\uc740 MANUAL\uc744 \uc785\ub825\ud558\uc138\uc694.",
+"Tipe Mesin wajib diisi. Untuk proses tanpa mesin, tulis HELPER.": "\uae30\uacc4 \uc720\ud615\uc740 \ud544\uc218\uc785\ub2c8\ub2e4. \uae30\uacc4\ub97c \uc0ac\uc6a9\ud558\uc9c0 \uc54a\ub294 \uacf5\uc815\uc740 HELPER\ub97c \uc785\ub825\ud558\uc138\uc694.",
 "Hapus dari Database": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc0ad\uc81c",
 "Hanya Super Admin yang dapat menghapus.": "Super Admin\ub9cc \uc0ad\uc81c\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
 "Tidak ada style yang perlu dihapus.": "\uc0ad\uc81c\ud560 \uc2a4\ud0c0\uc77c\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.",
