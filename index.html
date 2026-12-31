@@ -348,17 +348,13 @@
                 <p id="sw-op2-hint" class="text-xs mt-1 font-semibold hidden" style="color:#B91C1C"></p>
               </div>
             </div>
-            <div id="sw-card" class="card-dark sw-card p-5 sm:p-7" style="background:radial-gradient(120% 80% at 50% 0%,#173A26 0%,#0F1F17 60%)">
-              <div class="flex flex-wrap gap-2 justify-between">
-                <span class="pill !bg-[#172A20] !text-[#EAFBF1]"><span class="w-2 h-2 rounded-full bg-[#4ADE80]" id="sw-run-dot"></span><span id="sw-status-text">Siap</span></span>
-                <span class="pill !bg-[#172A20] !text-[#EAFBF1] font-mono"><i data-lucide="hash" class="i-sm" style="color:#7A9B87"></i><span id="sw-sesi">-</span></span>
-              </div>
-              <div class="sw-center text-center my-8">
+            <div id="sw-card" class="card-dark sw-card" style="background:radial-gradient(120% 80% at 50% 0%,#173A26 0%,#0F1F17 60%)">
+              <div class="sw-top">
                 <div class="sw-display" id="sw-display" aria-live="off">00:00</div>
-                <div class="sw-labels flex justify-center gap-10 mt-3 text-[12px] font-semibold tracking-[.12em]" style="color:#7A9B87"><span>MENIT</span><span>DETIK</span></div>
-                <div class="sw-totalline text-[13px] mt-3" style="color:#9DB8A8">Total sesi berjalan: <span class="tnum font-semibold text-white" id="sw-total">00:00</span></div>
+                <div class="sw-info"><div class="sw-st"><span class="w-2 h-2 rounded-full bg-[#4ADE80] shrink-0" id="sw-run-dot"></span><span id="sw-status-text">Siap</span></div>
+                  <div class="sw-tot"><span class="font-mono" id="sw-sesi">-</span><span>Total sesi berjalan: <span class="tnum font-semibold text-white" id="sw-total">00:00</span></span></div></div>
               </div>
-              <div class="sw-btns grid grid-cols-2 gap-3">
+              <div class="sw-btns">
                 <button class="btn btn-primary sw-btn" id="sw-start" onclick="window.swMain()" style="background:#0B7A33"><i data-lucide="play"></i><span id="sw-start-text">Start</span></button>
                 <button class="btn btn-lap sw-btn" id="sw-lap" onclick="window.swLap()"><i data-lucide="flag"></i>Lap / Rekam</button>
                 <button class="btn btn-danger sw-btn" id="sw-stop" onclick="window.swStop()"><i data-lucide="square"></i>Stop</button>
@@ -368,7 +364,7 @@
           </div>
 
           <div class="space-y-5 min-w-0">
-            <div id="sw-history"></div>
+            <div id="sw-history" hidden></div>
             <div class="card p-5">
               <div class="flex flex-wrap items-start gap-3">
                 <div class="w-9 h-9 rounded-lg flex items-center justify-center bg-[#EEF3F0]"><i data-lucide="history" class="i-sm"></i></div>
@@ -568,17 +564,13 @@
               </div>
               <div class="field mt-3"><label for="so-mesin">Tipe Mesin</label><div class="input-icon"><i data-lucide="cog"></i><input id="so-mesin" class="input font-mono uppercase" list="sw-mesin-list" autocomplete="off" maxlength="60" placeholder="Tipe mesin (otomatis dari master)" oninput="window.supObsSaveDraft()"></div></div>
             </div>
-            <div class="card-dark sw-card p-5 sm:p-7" style="background:radial-gradient(120% 80% at 50% 0%,#173A26 0%,#0F1F17 60%)">
-              <div class="flex flex-wrap gap-2 justify-between">
-                <span class="pill !bg-[#172A20] !text-[#EAFBF1]"><span class="w-2 h-2 rounded-full bg-[#4ADE80]" id="so-run-dot"></span><span id="so-status-text">Siap</span></span>
-                <span class="pill !bg-[#172A20] !text-[#EAFBF1] font-mono"><i data-lucide="hash" class="i-sm" style="color:#7A9B87"></i><span id="so-sesi">-</span></span>
-              </div>
-              <div class="sw-center text-center my-7">
+            <div class="card-dark sw-card" style="background:radial-gradient(120% 80% at 50% 0%,#173A26 0%,#0F1F17 60%)">
+              <div class="sw-top">
                 <div class="sw-display" id="so-display" aria-live="off">00:00</div>
-                <div class="sw-labels flex justify-center gap-10 mt-3 text-[12px] font-semibold tracking-[.12em]" style="color:#7A9B87"><span>MENIT</span><span>DETIK</span></div>
-                <div class="sw-totalline text-[13px] mt-3" style="color:#9DB8A8">Total sesi berjalan: <span class="tnum font-semibold text-white" id="so-total">00:00</span></div>
+                <div class="sw-info"><div class="sw-st"><span class="w-2 h-2 rounded-full bg-[#4ADE80] shrink-0" id="so-run-dot"></span><span id="so-status-text">Siap</span></div>
+                  <div class="sw-tot"><span class="font-mono" id="so-sesi">-</span><span>Total sesi berjalan: <span class="tnum font-semibold text-white" id="so-total">00:00</span></span></div></div>
               </div>
-              <div class="sw-btns grid grid-cols-2 gap-3">
+              <div class="sw-btns">
                 <button class="btn btn-primary sw-btn" id="so-start" onclick="window.supSwMain()" style="background:#0B7A33"><i data-lucide="play"></i><span id="so-start-text">Start</span></button>
                 <button class="btn btn-lap sw-btn" id="so-lap" onclick="window.supSwLap()"><i data-lucide="flag"></i>Lap / Rekam</button>
                 <button class="btn btn-danger sw-btn" id="so-stop" onclick="window.supSwStop()"><i data-lucide="square"></i>Stop</button>

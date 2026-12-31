@@ -4040,7 +4040,8 @@ window.swSave = function () {
 window.swRenderHistory = function () {
   var s = window.appState, sw = s.sw, el = window.$id('sw-history');
   if (!el) return;
-  var E = window.esc, me = s.currentUser || {};
+  var E = window.esc;
+  el.hidden = !sw.editSesiId;   // hanya tampil saat revisi / ambil ulang
   if (sw.editSesiId) {
     var old = window.getSessions().filter(function (q) { return q.id === sw.editSesiId; })[0];
     var redo = sw.editMode === 'redo';
@@ -4052,24 +4053,7 @@ window.swRenderHistory = function () {
       '<button class="btn btn-soft btn-sm" onclick="window.swReset()"><i data-lucide="undo-2" class="i-sm"></i>Batalkan Revisi</button></div></div>';
     return;
   }
-  var p = s.idx.proc[sw.procId];
-  if (sw.manual || !p || sw.running || sw.cycles.length) { el.innerHTML = ''; return; }
-  var showOld = !!(s.ui.swMon && s.ui.swMon.showOld);
-  var list = window.getSessions().filter(function (x) { return x.procId === sw.procId && (showOld || window.obsVisible(x)); });
-  if (!list.length) { el.innerHTML = '<div class="card p-4 text-[13px] muted flex items-center gap-2"><i data-lucide="info" class="i-sm"></i>Proses ini belum pernah diambil data CT-nya' + (window.obsCutoff(sw.lineId, sw.style) ? ' di sesi baru ini' : '') + '.</div>'; return; }
-  var show = list.slice(0, 5);
-  el.innerHTML = '<div class="card p-4"><div class="flex items-center gap-2 mb-3"><i data-lucide="history" class="i-sm"></i><h3 class="h3 flex-1">Data CT yang sudah diambil <span class="muted2 font-normal">(' + list.length + ' sesi)</span></h3></div><div class="space-y-2">' +
-    show.map(function (x) {
-      var lock = x.status === 'Terkunci', mine = window.isAdmin() || x.userId === me.User_ID;
-      var btns = lock ? '<span class="badge b-gray"><i data-lucide="lock" class="i-sm"></i> Terkunci audit</span>' :
-        (mine ? '<button class="btn btn-soft btn-sm" onclick="window.swReviseStart(\'' + window.jsq(x.id) + '\',\'edit\')"><i data-lucide="square-pen" class="i-sm"></i>Revisi</button><button class="btn btn-soft btn-sm" onclick="window.swReviseStart(\'' + window.jsq(x.id) + '\',\'redo\')"><i data-lucide="rotate-ccw" class="i-sm"></i>Ambil Ulang</button>' :
-          '<span class="text-[12px] muted2">Milik ' + E(window.userName(x.userId)) + '</span>');
-      return '<div class="rounded-xl p-3 flex flex-wrap items-center gap-2" style="background:#F2F7F4;border:1px solid #E2EBE5">' +
-        '<div class="flex-1 min-w-[170px] text-[13px]"><div><b>' + E(window.opLabelOf(x.operator, x.operator2) || '-') + '</b>' + (x.posisi ? ' <span class="chip-line" style="padding:1px 8px">' + E(x.posisi) + '</span>' : '') + '</div>' +
-        '<div class="muted tnum">' + window.fmtDate(x.tanggal) + ' &middot; ' + x.n + ' siklus &middot; CT <b>' + window.fmtCT(x.avg) + ' s</b> &middot; ' + E(window.lineName(x.lineId)) + '</div></div>' +
-        '<div class="flex flex-wrap gap-2">' + btns + '</div></div>';
-    }).join('') + '</div>' +
-    (list.length > show.length ? '<p class="text-[12px] muted2 mt-2">Menampilkan 5 sesi terbaru. Semua sesi ada di panel Monitor Proses di bawah.</p>' : '') + '</div>';
+  el.innerHTML = '';
 };
 
 
