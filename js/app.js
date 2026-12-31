@@ -1425,6 +1425,7 @@ window.handleLogin = function (event) {
   btn.disabled = true;
   btn.innerHTML = '<span>Memverifikasi...</span>';
   var WEB = window.SMARTIE_WEB;
+  if (WEB) { window.webMasuk(username, password, fail, btn); return; }
   window.callServer('login', { username: username, password: password }, WEB ? WEB.punya() : undefined).then(function (res) {
     btn.disabled = false;
     btn.innerHTML = '<span>Masuk ke Dashboard</span><i data-lucide="arrow-right"></i>';
@@ -15230,11 +15231,35 @@ window.mesinImportCommit = function () {
 
 /* =================================== BOOT ================================= */
 
+/** Login situs GitHub Pages: kata sandi diperiksa dulu, aplikasi langsung terbuka memakai data di perangkat, data terbaru menyusul di latar */
+window.webMasuk = function (username, password, fail, btn) {
+  var WEB = window.SMARTIE_WEB, s = window.appState;
+  var tulis = function (t) { btn.innerHTML = '<span>' + window.esc(t) + '</span>'; };
+  var pulih = function () { btn.disabled = false; btn.innerHTML = '<span>Masuk ke Dashboard</span><i data-lucide="arrow-right"></i>'; window.icons(); };
+  window.callServer('masuk', { username: username, password: password }).then(function (res) {
+    if (!res || !res.success) { pulih(); fail((res && res.message) || 'Login gagal.'); return; }
+    localStorage.setItem('ctie_fail', '0');
+    return WEB.awal.then(function (snap) {
+      if (WEB.lengkap()) return snap;
+      tulis('Mengunduh data (pertama kali di perangkat ini)...');
+      return WEB.unduh(res.token, function (n, t) { tulis('Mengunduh data (pertama kali di perangkat ini) ' + n + '/' + t); }).then(function (x) { return x; });
+    }).then(function (lama) {
+      pulih();
+      WEB.awal = Promise.resolve(WEB.susun({ users: res.users, settings: res.settings, supDepts: (lama && lama.supDepts) || (s.db && s.db.supDepts) || [] }));
+      try { if (window.setLang) window.setLang(window.loginDefaultLang(res.user)); } catch (e) {}
+      var raw = { token: res.token, user: res.user, exp: Date.now() + window.APP.sessionMs };
+      try { (window.$id('login-remember').checked ? localStorage : sessionStorage).setItem(window.APP.sessKey, JSON.stringify(raw)); } catch (e) {}
+      window.$id('login-password').value = '';
+      window.webBuka(raw).then(function () { if (s.isAuth && s.token === res.token) window.callServer('catatLogin', res.token).catch(function () {}); });
+      window.toast('success', 'Selamat datang, ' + res.user.Nama_Lengkap + '.');
+    });
+  }).catch(function (err) { pulih(); window.showLoginError('Koneksi ke server gagal: ' + ((err && err.message) || err)); });
+};
 /** Situs GitHub Pages: tampilkan data tersimpan seketika, lalu cocokkan dengan server di latar */
 window.webBuka = function (raw) {
   var s = window.appState, WEB = window.SMARTIE_WEB;
   window.$id('login-view').classList.add('hidden');
-  WEB.awal.then(function (snap) {
+  return WEB.awal.then(function (snap) {
     s.currentUser = raw.user; s.token = raw.token; s.isAuth = true;
     s.db = window.normalizeDb(snap || {});
     window.enterApp();
@@ -28947,6 +28972,7 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "Email": "Email",
 "Semua tabel sudah tersalin, tinggal langkah terakhir. Tekan Pindah ke Supabase sekali lagi.": "All tables are copied, only the last step remains. Press Move to Supabase again.",
 "Proses di server berhenti. Tekan tombolnya sekali lagi untuk melanjutkan.": "The server process stopped. Press the button again to continue.",
+"Mengunduh data (pertama kali di perangkat ini)...": "Downloading data (first time on this device)...",
 "Semua Style (Master)": "All Styles (Master)",
 "Style Jalan (Status J)": "Running Styles (Status J)",
 "Style yang Jalan (Status J)": "Running Styles (Status J)",
@@ -29838,6 +29864,7 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "Email": "\uc774\uba54\uc77c",
 "Semua tabel sudah tersalin, tinggal langkah terakhir. Tekan Pindah ke Supabase sekali lagi.": "\ubaa8\ub4e0 \ud14c\uc774\ube14\uc774 \ubcf5\uc0ac\ub418\uc5c8\uace0 \ub9c8\uc9c0\ub9c9 \ub2e8\uacc4\ub9cc \ub0a8\uc558\uc2b5\ub2c8\ub2e4. Supabase\ub85c \uc804\ud658\uc744 \ub2e4\uc2dc \ub204\ub974\uc138\uc694.",
 "Proses di server berhenti. Tekan tombolnya sekali lagi untuk melanjutkan.": "\uc11c\ubc84 \uc791\uc5c5\uc774 \uc911\ub2e8\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \uacc4\uc18d\ud558\ub824\uba74 \ubc84\ud2bc\uc744 \ub2e4\uc2dc \ub204\ub974\uc138\uc694.",
+"Mengunduh data (pertama kali di perangkat ini)...": "\ub370\uc774\ud130 \ub2e4\uc6b4\ub85c\ub4dc \uc911 (\uc774 \uae30\uae30\uc5d0\uc11c \ucc98\uc74c)...",
 "Semua Style (Master)": "\uc804\uccb4 \uc2a4\ud0c0\uc77c (\ub9c8\uc2a4\ud130)",
 "Style Jalan (Status J)": "\uac00\ub3d9 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
 "Style yang Jalan (Status J)": "\uac00\ub3d9 \uc911\uc778 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
@@ -30313,6 +30340,7 @@ RULES_X = [
 [new RegExp("^(.*?) \\- Kembali ke spreadsheet memakai salinan (.*?)\\. Data yang disimpan setelah itu masih ada di Supabase\\. \\((.*?)\\)$"), "$<1> - Returned to the spreadsheet using the copy from $<2>. Data saved after that is still in Supabase. ($<3>)", "$<1> - $<2> \ubcf5\uc0ac\ubcf8\uc73c\ub85c \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\uc5d0 \ubcf5\uadc0\ud568. \uc774\ud6c4 \uc800\uc7a5\ub41c \ub370\uc774\ud130\ub294 Supabase\uc5d0 \ub0a8\uc544 \uc788\uc2b5\ub2c8\ub2e4. ($<3>)"],
 [new RegExp("^Email: (.*?)$"), "Email: $<1>", "\uc774\uba54\uc77c: $<1>"],
 [new RegExp("^Mencocokkan (.*?) \\((.*?)/(.*?)\\)$"), "Checking $<1> ($<2>/$<3>)", "$<1> \ub300\uc870 \uc911 ($<2>/$<3>)"],
+[new RegExp("^Mengunduh data \\(pertama kali di perangkat ini\\) (.*?)/(.*?)$"), "Downloading data (first time on this device) $<1>/$<2>", "\ub370\uc774\ud130 \ub2e4\uc6b4\ub85c\ub4dc \uc911 (\uc774 \uae30\uae30\uc5d0\uc11c \ucc98\uc74c) $<1>/$<2>"],
 [new RegExp("^([\\d.,]+) style jalan belum punya CT$"), "$<1> running styles have no CT yet", "\uac00\ub3d9 \uc2a4\ud0c0\uc77c $<1>\uac1c\uc5d0 CT\uac00 \uc5c6\uc2b5\ub2c8\ub2e4"],
 [new RegExp("^RATA\\-RATA GLOBAL \\(\u00f7 (.*?) J\\)$"), "GLOBAL AVERAGE (\u00f7 $<1> J)", "\uc804\uccb4 \ud3c9\uade0 (\u00f7 $<1> J)"],
 [new RegExp("^1 style = ([\\d.,]+) proses$"), "1 style = $<1> processes", "\uc2a4\ud0c0\uc77c 1\uac1c = \uacf5\uc815 $<1>\uac1c"],

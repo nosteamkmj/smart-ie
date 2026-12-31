@@ -34,7 +34,7 @@
   function jalan(fn, args) {
     if (!SIAP) return Promise.reject(new Error('Alamat server belum diisi. Buka js/config.js lalu isi API_URL dengan URL /exec.'));
     var rid = W.ridBerikut; W.ridBerikut = null;
-    if (!BACA.test(fn) && fn !== 'login' && fn !== 'logout') { W.nTulis++; W.kotor = true; }
+    if (!BACA.test(fn) && !/^(login|logout|masuk|catatLogin)$/.test(fn)) { W.nTulis++; W.kotor = true; }
     return kirim(fn, args, rid, 0);
   }
   function runner(ok, gagal) {
@@ -58,6 +58,7 @@
   function ambil(k) { return idb().then(function (d) { return new Promise(function (ok, no) { var r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }).catch(function () { return undefined; }); }
   function taruh(o) { return idb().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'); Object.keys(o).forEach(function (k) { s.put(o[k], k); }); t.oncomplete = function () { ok(); }; t.onerror = function () { no(t.error); }; }); }).catch(function (e) { console.warn('penyimpanan perangkat', e); }); }
 
+  var TABEL = ['lines', 'processes', 'layout', 'raw', 'mutasi', 'styles', 'mesin', 'ctreport', 'supStyles', 'supProcesses', 'supRaw', 'supMp'];
   var asli = {}, snapT = null, snapDb = null;   // asli[tabel] = { v: versi, j: JSON dari server }
   var W = window.SMARTIE_WEB = {
     siap: SIAP, ridBerikut: null, nTulis: 0, kotor: false, adaSnap: false, ms: 0, v: '',
@@ -80,9 +81,36 @@
       snapT = setTimeout(W.simpanSekarang, 400);
     },
     simpanSekarang: function () { clearTimeout(snapT); if (!snapDb) return; var x = snapDb; snapDb = null; W.adaSnap = true; taruh({ snap: JSON.stringify(x), kotor: W.kotor }); },
+    /** Semua tabel sudah pernah diunduh ke perangkat ini? */
+    lengkap: function () { return TABEL.every(function (k) { return asli[k]; }); },
+    /** Susun data dari tabel server yang tersimpan di perangkat */
+    susun: function (lain) {
+      var o = lain || {}; TABEL.forEach(function (k) { o[k] = asli[k] ? JSON.parse(asli[k].j) : []; });
+      W.adaSnap = true; W.kotor = false;
+      return o;
+    },
+    /** Perangkat baru: unduh tabel dalam beberapa permintaan sekaligus */
+    unduh: function (token, kabar) {
+      var grup = [['lines', 'layout', 'mutasi', 'styles', 'mesin', 'ctreport', 'supStyles', 'supMp', 'supDepts'], ['processes'], ['raw'], ['supRaw'], ['supProcesses']];
+      grup = grup.filter(function (g) { return g.length > 1 || !asli[g[0]]; });
+      var n = 0, hasil = {}; kabar(0, grup.length);
+      return Promise.all(grup.map(function (g) {
+        return jalan('getTabel', [token, g]).then(function (r) {
+          if (!r || !r.success) throw new Error((r && r.message) || 'Gagal memuat data');
+          var tulis = {};
+          Object.keys(r.tabel).forEach(function (k) {
+            var H = r.tabel[k].k;
+            asli[k] = { v: r.ver[k], j: JSON.stringify(r.tabel[k].r.map(function (b) { var o = {}; for (var i = 0; i < H.length; i++) o[H[i]] = b[i]; return o; })) };
+            tulis['t_' + k] = asli[k];
+          });
+          if (r.supDepts) hasil.supDepts = r.supDepts;
+          taruh(tulis); kabar(++n, grup.length);
+        });
+      })).then(function () { return hasil; });
+    },
     /** Data terakhir di perangkat (untuk tampil seketika / offline) */
     muat: function () {
-      var tabel = ['lines', 'processes', 'layout', 'raw', 'mutasi', 'styles', 'mesin', 'ctreport', 'supStyles', 'supProcesses', 'supRaw', 'supMp'];
+      var tabel = TABEL;
       return Promise.all([ambil('snap'), ambil('kotor')].concat(tabel.map(function (k) { return ambil('t_' + k); }))).then(function (r) {
         tabel.forEach(function (k, i) { var x = r[i + 2]; if (x && x.v && x.j) asli[k] = x; });
         W.kotor = !!r[1];
