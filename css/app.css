@@ -421,6 +421,13 @@
   .ak-wrap[data-h="perf"] [data-k="perf"]:not(.ak-n):not(.ak-c) { background: #E3F0E7; }
   .ak-wrap[data-h="mutasi"] [data-k="mutasi"]:not(.ak-n):not(.ak-c) { background: #E3F0E7; }
   .ak-wrap[data-h="users"] [data-k="users"]:not(.ak-n):not(.ak-c) { background: #E3F0E7; }
+  #sw-stats { column-gap: 12px; }
+  #sw-ctref { display: flex; align-items: center; gap: 8px; margin: -4px auto; padding: 0 12px; border-left: 1px solid #A9D0B6; border-right: 1px solid #A9D0B6; color: #14532D; }
+  #sw-ctref .label-caps { width: 94px; color: #14532D; line-height: 1.35; }
+  #sw-ctref .v { font-size: 20px; color: #0369A1; white-space: nowrap; }
+  #sw-ctref .d { font-size: 12px; line-height: 1.35; }
+  #sw-ctref .d > span { display: block; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 1800px) { #sw-ctref { order: 5; flex-basis: 100%; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid #A9D0B6; } #sw-ctref .label-caps { width: auto; } #sw-ctref .d > span { max-width: 240px; } }
   .um-grp { border: 1px solid #E2EBE5; border-radius: 12px; padding: 8px 12px; }
   .um-grp summary { cursor: pointer; font-size: 12.5px; color: #006B28; font-weight: 600; margin-top: 4px; }
   .bk-avg td { background: #E8F4EC !important; border-bottom: 2px solid #9CC9AB; }

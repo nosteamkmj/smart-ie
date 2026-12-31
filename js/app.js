@@ -3264,7 +3264,7 @@ window.renderStopwatch = function () {
   window.$id('sw-stats').innerHTML =
     '<span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-[#22A447]"></span><span class="label-caps !text-[#14532D]">Jumlah Siklus:</span><b class="text-xl text-[#006B28]">' + st.n + '</b></span>' +
     '<span class="flex items-center gap-2"><span class="label-caps !text-[#14532D]">Min:</span><b class="text-[#006B28]">' + (st.n ? window.fmtCT(st.min) + ' s' : '-') + '</b></span>' +
-    '<span class="flex items-center gap-2"><span class="label-caps !text-[#14532D]">Max:</span><b class="text-[#DC2626]">' + (st.n ? window.fmtCT(st.max) + ' s' : '-') + '</b></span>' +
+    '<span class="flex items-center gap-2"><span class="label-caps !text-[#14532D]">Max:</span><b class="text-[#DC2626]">' + (st.n ? window.fmtCT(st.max) + ' s' : '-') + '</b></span>' + window.swCtRefHtml() +
     '<span class="flex items-center gap-2 ml-auto"><span class="label-caps !text-[#14532D]">Rata-rata:</span><b class="text-lg">' + (st.n ? window.fmtCT(st.mean) + ' s' : '-') + '</b></span>';
   window.$id('sw-table').innerHTML = !sw.cycles.length ? '<div class="empty"><i data-lucide="timer-reset" class="mx-auto mb-2"></i>Belum ada siklus. Tekan <span class="kbd">Space</span> atau tombol Start, lalu Lap di setiap akhir siklus.</div>' :
     '<table class="tbl"><thead><tr><th>Siklus #</th><th class="r">Durasi (detik)</th><th class="r">Deviasi</th><th class="c">Aksi</th></tr></thead><tbody>' +
@@ -3300,6 +3300,28 @@ window.renderStopwatch = function () {
   window.icons();
 };
 
+window.swCtRefHtml = function () {
+  var x = window.swCtRef(), E = window.esc, ada = window.swProcLabel() && window.appState.sw.style;
+  return '<span id="sw-ctref"><span class="label-caps">CT Ref Proses Tercepat:</span>' +
+    (x ? '<b class="v">' + window.fmtCT(x.avg) + ' s</b><span class="d"><span>' + E(window.lineName(x.lineId)) + ', <span>' + window.fmtDate(x.tanggal) + '</span></span><span data-no-i18n title="' + E(window.opLabelOf(x.operator, x.operator2) || '-') + '">' + E(window.opLabelOf(x.operator, x.operator2) || '-') + '</span></span>' :
+      ada ? '<span class="d">Belum ada CT</span>' : '<b>-</b>') + '</span>';
+};
+/** Sesi dengan CT rata-rata tercepat untuk proses + style yang sama, semua line (termasuk line ini).
+ *  Hanya sesi yang dipakai Cycle Time Report (yang sudah diganti "Sesi baru" tidak ikut); sesi yang sedang direvisi dilewati. */
+window.swCtRef = function () {
+  var s = window.appState, sw = s.sw, style = window.styleKey(sw.style), nama = window.opNorm(window.swProcLabel());
+  if (!style || !nama) return null;
+  var best = null;
+  window.getSessions().forEach(function (x) {
+    if (!(x.avg > 0) || x.id === sw.editSesiId) return;
+    var p = s.idx.proc[x.procId];
+    if (window.styleKey(x.style || (p && p.Style)) !== style) return;
+    if (x.procId !== sw.procId && window.opNorm(p && p.Nama_Proses) !== nama) return;
+    if (best && x.avg >= best.avg) return;
+    if (window.obsVisible(x)) best = x;
+  });
+  return best;
+};
 /** Alert bantu: CT sesi ini termasuk 5 CT terendah di line & style (data Cycle Time Report). Tidak mengubah apa pun. */
 window.swLowAlert = function (mean) {
   var sw = window.appState.sw;
@@ -29165,6 +29187,7 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "Total CT per Departemen (dtk) & Persentase": "Total CT per Department (sec) & Percentage",
 "Total Proses per Departemen x J & Persentase": "Total Processes per Department x J & Percentage",
 "Total CT per Departemen x J (dtk) & Persentase": "Total CT per Department x J (sec) & Percentage",
+"CT Ref Proses Tercepat:": "Fastest Process CT Ref:",
 "Hapus dari Database": "Delete from Database",
 "Hanya Super Admin yang dapat menghapus.": "Only Super Admin can delete.",
 "Tidak ada style yang perlu dihapus.": "No styles need to be deleted.",
@@ -30137,6 +30160,7 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "Total CT per Departemen (dtk) & Persentase": "\ubd80\uc11c\ubcc4 \ucd1d CT (\ucd08) \ubc0f \ube44\uc728",
 "Total Proses per Departemen x J & Persentase": "\ubd80\uc11c\ubcc4 \ucd1d \uacf5\uc815 \uc218 x J \ubc0f \ube44\uc728",
 "Total CT per Departemen x J (dtk) & Persentase": "\ubd80\uc11c\ubcc4 \ucd1d CT x J (\ucd08) \ubc0f \ube44\uc728",
+"CT Ref Proses Tercepat:": "\ucd5c\ub2e8 \uacf5\uc815 CT \uae30\uc900:",
 "Hapus dari Database": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0\uc11c \uc0ad\uc81c",
 "Hanya Super Admin yang dapat menghapus.": "Super Admin\ub9cc \uc0ad\uc81c\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
 "Tidak ada style yang perlu dihapus.": "\uc0ad\uc81c\ud560 \uc2a4\ud0c0\uc77c\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.",
