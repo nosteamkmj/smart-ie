@@ -10945,11 +10945,17 @@ window.ctReport = function (lineId, from, to, style) {
   }
   // Urutan manual (tekan-tahan & geser di Nama Proses): disimpan di Catatan_JSON.__order = [blok...].
   // Blok = satu proses beserta semua baris operatornya / baris "1 operator 2 mesin" / keluarga A-B-AB.
-  // Hanya berlaku di dalam blok sub komponen berurutan yang sama (kolom sub komponen tidak terpecah).
+  // Hanya berlaku di dalam sub komponen yang sama (kolom sub komponen tidak terpecah).
   rows.forEach(function (r) { r.blk = r.fam ? 'F:' + r.fam : (r.parts ? r.key : 'P:' + r.p.Process_ID); });
   (function () {
-    var run = -1, prevSub = null;
-    rows.forEach(function (r, i) { var k = r.sub || '-'; if (i === 0 || k !== prevSub) { run++; prevSub = k; } r.run = run; });
+    // Sub komponen yang sama selalu satu grup, walaupun nomor urut prosesnya di Master Proses berselang-seling.
+    // Urutan grup = kemunculan pertama; urutan proses di dalam grup tetap. Satu blok (keluarga A-B-AB) ikut sub komponen anggota pertamanya.
+    var runOf = {}, nRun = 0, blkRun = {};
+    rows.forEach(function (r) {
+      if (blkRun[r.blk] === undefined) { var k = r.sub || '-'; if (runOf[k] === undefined) runOf[k] = nRun++; blkRun[r.blk] = runOf[k]; }
+      r.run = blkRun[r.blk];
+    });
+    rows = rows.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return (a[0].run - b[0].run) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
     var ord = meta.notes && Array.isArray(meta.notes.__order) ? meta.notes.__order : null;
     if (!ord || !ord.length) return;
     var pos = {}; ord.forEach(function (k, i) { pos[k] = i; });
