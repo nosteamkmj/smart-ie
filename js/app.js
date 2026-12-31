@@ -1698,17 +1698,98 @@ window.openSettings = function () {
     '<div class="modal-head"><div class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#DCEFE2]"><i data-lucide="settings" class="text-[#006B28]"></i></div><div class="flex-1"><h2 class="h2">Profil &amp; Pengaturan</h2><p class="text-[13px] muted">' + window.esc(u.Nama_Lengkap) + ' &middot; ' + window.esc(u.Role) + '</p></div><button class="btn btn-ghost btn-icon" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>' +
     '<form class="modal-body" onsubmit="window.handleChangePassword(event)" novalidate>' +
       '<div class="grid grid-cols-2 gap-3 text-sm"><div><span class="lbl">Username</span><b>' + window.esc(u.Username) + '</b></div><div><span class="lbl">NIK</span><b>' + window.esc(u.NIP || '-') + '</b></div>' +
-      '<div><span class="lbl">Mode Runtime</span><b>' + (window.isGAS ? 'GAS Live (Google Sheets)' : 'Mock Preview (localStorage)') + '</b></div><div><span class="lbl">Shift Aktif</span><b>' + window.esc((window.$id('shift-text') || {}).textContent || '-') + '</b></div></div>' +
+      '<div><span class="lbl">Mode Runtime</span><b>' + (window.isGAS ? 'GAS Live (' + ((window.appState.settings || {}).dbMode || 'Google Sheets') + ')' : 'Mock Preview (localStorage)') + '</b></div><div><span class="lbl">Shift Aktif</span><b>' + window.esc((window.$id('shift-text') || {}).textContent || '-') + '</b></div></div>' +
       '<h3 class="h3 mt-6">Ganti Kata Sandi</h3>' +
       '<div id="cp-alert" class="form-alert hidden mt-3" role="alert"></div>' +
       '<div class="grid sm:grid-cols-3 gap-3 mt-3"><div class="field"><label for="cp-old">Sandi lama</label><input id="cp-old" type="password" class="input" autocomplete="current-password"></div>' +
       '<div class="field"><label for="cp-new">Sandi baru</label><input id="cp-new" type="password" class="input" autocomplete="new-password"></div>' +
       '<div class="field"><label for="cp-new2">Ulangi</label><input id="cp-new2" type="password" class="input" autocomplete="new-password"></div></div>' +
       '<div class="flex flex-wrap gap-2 justify-between mt-5">' +
-        (window.isGAS ? '<span></span>' : '<button type="button" class="btn btn-secondary" onclick="window.resetDemo()"><i data-lucide="database-backup" class="i-sm"></i>Reset Data Demo</button>') +
+        (window.isGAS ? (window.isOwner() ? '<button type="button" class="btn btn-secondary" onclick="window.openDbPanel()"><i data-lucide="database" class="i-sm"></i>Database &amp; Pengingat</button>' : '<span></span>') : '<button type="button" class="btn btn-secondary" onclick="window.resetDemo()"><i data-lucide="database-backup" class="i-sm"></i>Reset Data Demo</button>') +
         '<div class="flex gap-2"><button type="button" class="btn btn-soft" onclick="window.handleLogout()"><i data-lucide="log-out" class="i-sm"></i>Keluar</button><button type="submit" class="btn btn-primary">Simpan Sandi</button></div>' +
       '</div>' +
     '</form>', { width: 620 });
+};
+
+/* ------------------- DATABASE & PENGINGAT (khusus Owner) ------------------- */
+window.dbPanel = { st: null, sibuk: false, timer: null };
+window.openDbPanel = function () {
+  window.openModal(
+    '<div class="modal-head"><div class="w-10 h-10 rounded-xl flex items-center justify-center bg-[#DCEFE2]"><i data-lucide="database" class="text-[#006B28]"></i></div><div class="flex-1"><h2 class="h2">Database &amp; Pengingat</h2><p class="text-[13px] muted">Khusus Owner</p></div><button class="btn btn-ghost btn-icon" onclick="window.closeModal()" aria-label="Tutup"><i data-lucide="x"></i></button></div>' +
+    '<div class="modal-body" id="db-panel"><p class="muted text-sm">Memuat status database...</p></div>', { width: 680 });
+  window.dbPanelMuat();
+};
+window.dbWaktu = function (ms) {
+  if (!ms) return '-';
+  var d = new Date(ms), z = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+};
+window.dbPanelMuat = function () {
+  return window.callServer('getDbStatus', window.appState.token).then(function (r) {
+    if (!r.success) throw new Error(r.message);
+    window.dbPanel.st = r; window.dbPanelGambar(); return r;
+  }).catch(function (e) {
+    var el = window.$id('db-panel'); if (el && !window.dbPanel.st) el.innerHTML = '<div class="form-alert" role="alert">' + window.esc(String(e && e.message || e)) + '</div>';
+  });
+};
+window.dbPanelGambar = function () {
+  var el = window.$id('db-panel'), r = window.dbPanel.st; if (!el || !r) return;
+  var e = window.esc, mb = function (b) { return (Number(b || 0) / 1048576).toFixed(1); }, kerja = r.tugas || window.dbPanel.sibuk, mati = kerja ? ' disabled' : '';
+  var kotak = function (l, v) { return '<div><span class="lbl">' + l + '</span><b>' + v + '</b></div>'; };
+  var isi = function (id) { var x = window.$id(id); return x ? x.value : null; };
+  var lama = { url: isi('db-url'), key: isi('db-key'), email: isi('db-email'), wa: isi('db-wa') }, nilai = function (k, v) { return e(lama[k] === null ? (v || '') : lama[k]); };
+  el.innerHTML =
+    '<div class="grid grid-cols-2 gap-3 text-sm">' +
+      kotak('Database dipakai', r.supabase ? 'Supabase' : 'Google Sheets') +
+      kotak('Sambungan Supabase', r.terhubung ? 'Terhubung' : r.galat ? 'Gagal terhubung' : 'Belum dihubungkan') +
+      (r.supabase ? kotak('Salinan ke spreadsheet terakhir', window.dbWaktu(r.salin)) + kotak('Data terakhir disimpan', window.dbWaktu(r.crud)) : '') +
+      (r.terhubung ? kotak('Ukuran database', mb(r.ukuran) + ' / 500 MB') + kotak('Data keluar bulan ini', mb(r.keluar) + ' / 5120 MB') : '') +
+    '</div>' +
+    (r.galat ? '<div class="form-alert mt-3" role="alert">' + e(r.galat) + '</div>' : '') +
+    (kerja ? '<div class="text-sm" style="margin-top:12px;padding:12px;border-radius:12px;background:#FEF3C7;color:#78350F" role="status"><b>Sedang diproses. Jangan tutup halaman ini.</b><br>' + e(r.tugas || 'Menyiapkan') + '</div>' : '') +
+    '<h3 class="h3" style="margin-top:22px">Pindah database</h3>' +
+    (r.supabase
+      ? '<p class="text-sm muted mt-1">Spreadsheet disalin otomatis tiap 15 menit. Selama memakai Supabase, jangan mengubah isi spreadsheet langsung.</p>' +
+        '<div class="flex flex-wrap gap-2 mt-3"><button type="button" class="btn btn-secondary"' + mati + ' onclick="window.dbKembaliKlik(false)"><i data-lucide="undo-2" class="i-sm"></i>Kembali ke Spreadsheet</button>' +
+        (r.terhubung ? '' : '<button type="button" class="btn btn-danger"' + mati + ' onclick="window.dbKembaliKlik(true)">Kembali darurat (pakai salinan terakhir)</button>') + '</div>'
+      : '<div class="grid sm:grid-cols-2 gap-3 mt-3"><div class="field"><label for="db-url">Project URL Supabase</label><input id="db-url" class="input" autocomplete="off" value="' + nilai('url', r.url) + '"></div>' +
+        '<div class="field"><label for="db-key">Publishable key</label><input id="db-key" class="input" autocomplete="off" placeholder="' + e(r.key || 'Otomatis') + '" value="' + nilai('key', '') + '"></div></div>' +
+        '<div class="flex flex-wrap gap-2 mt-3"><button type="button" class="btn ' + (r.terhubung ? 'btn-secondary' : 'btn-primary') + '"' + mati + ' onclick="window.dbHubungkanKlik()">1. Hubungkan</button>' +
+        '<button type="button" class="btn btn-primary"' + (r.terhubung ? mati : ' disabled') + ' onclick="window.dbPindahKlik()">2. Pindah ke Supabase</button></div>') +
+    '<h3 class="h3" style="margin-top:22px">Pengingat</h3>' +
+    '<p class="text-sm muted mt-1">Dikirim bila 5 hari tidak ada data yang disimpan, atau bila Supabase tidak bisa dihubungi. Hanya berjalan selama memakai Supabase.</p>' +
+    '<div class="grid sm:grid-cols-3 gap-3 mt-3"><div class="field"><label for="db-email">Email</label><input id="db-email" type="email" class="input" value="' + nilai('email', r.email) + '"></div>' +
+    '<div class="field"><label for="db-wa">No. WhatsApp</label><input id="db-wa" type="tel" class="input" placeholder="0812..." value="' + nilai('wa', r.wa) + '"></div>' +
+    '<div class="field"><label for="db-tok">Token Fonnte</label><input id="db-tok" type="password" class="input" autocomplete="off" placeholder="' + e(r.waToken || 'Opsional') + '" ></div></div>' +
+    (r.ingatGalat ? '<div class="form-alert mt-3" role="alert">' + e(r.ingatGalat) + '</div>' : '') +
+    '<div class="flex flex-wrap gap-2 mt-3"><button type="button" class="btn btn-primary"' + mati + ' onclick="window.dbIngatKlik(false)">Simpan Pengingat</button><button type="button" class="btn btn-secondary"' + mati + ' onclick="window.dbIngatKlik(true)">Simpan &amp; Kirim Tes</button></div>' +
+    (r.riwayat && r.riwayat.length ? '<h3 class="h3" style="margin-top:22px">Riwayat</h3><ul class="text-sm muted mt-1">' + r.riwayat.map(function (x) { return '<li class="mt-1">' + e(x) + '</li>'; }).join('') + '</ul>' : '');
+  if (window.lucide) window.lucide.createIcons();
+};
+window.dbKerja = function (fn) {
+  var P = window.dbPanel, args = [fn, window.appState.token].concat(Array.prototype.slice.call(arguments, 1));
+  if (P.sibuk) return Promise.resolve();
+  P.sibuk = true; window.dbPanelGambar();
+  P.timer = setInterval(window.dbPanelMuat, 4000);
+  var beres = function () { clearInterval(P.timer); P.sibuk = false; return window.dbPanelMuat(); };
+  return window.callServer.apply(null, args).then(function (r) {
+    if (!r.success) throw new Error(r.message);
+    window.toast('success', r.message); return beres().then(function () { return true; });
+  }).catch(function (err) { window.toast('error', String(err && err.message || err)); return beres().then(function () { return false; }); });
+};
+window.dbHubungkanKlik = function () { window.dbKerja('dbHubungkan', window.$id('db-url').value, window.$id('db-key').value).then(function (ok) { var k = window.$id('db-key'); if (ok && k) k.value = ''; }); };
+window.dbTanya = function (o) {   // konfirmasi lalu kembali ke panel
+  return window.confirmDialog(o).then(function (ok) { if (!window.$id('db-panel')) { window.openDbPanel(); window.dbPanelGambar(); } return ok; });
+};
+window.dbPindahKlik = function () {
+  window.dbTanya({ title: 'Pindah database ke Supabase?', message: 'Semua data disalin lalu dicocokkan per sel. Aplikasi tetap bisa dipakai. Bila ada yang tidak cocok, database tidak jadi dipindah.', okText: 'Pindah' }).then(function (ok) { if (ok) window.dbKerja('dbPindah'); });
+};
+window.dbKembaliKlik = function (darurat) {
+  window.dbTanya({ title: 'Kembali ke spreadsheet?', message: darurat ? 'Memakai salinan spreadsheet terakhir. Data yang disimpan setelah salinan itu masih ada di Supabase dan belum terlihat di aplikasi.' : 'Data terbaru dari Supabase disalin ke spreadsheet dan dicocokkan, lalu aplikasi kembali memakai spreadsheet.', okText: 'Kembali', danger: darurat }).then(function (ok) { if (ok) window.dbKerja('dbKembali', darurat); });
+};
+window.dbIngatKlik = function (tes) {
+  var t = window.$id('db-tok'), token = t.value; t.value = '';   // token tidak disimpan di layar
+  window.dbKerja('dbSimpanPengingat', { email: window.$id('db-email').value, wa: window.$id('db-wa').value, token: token, app: location.origin + location.pathname }, tes);
 };
 
 window.handleChangePassword = function (event) {
@@ -28804,6 +28885,63 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "NetworkError: tidak dapat terhubung ke server.": "NetworkError: cannot connect to the server.",
 "Terlalu banyak percobaan untuk akun ini. Coba lagi dalam 5 menit.": "Too many attempts for this account. Try again in 5 minutes.",
 "Tersambung ke server Smart IE": "Connected to the Smart IE server",
+"Database & Pengingat": "Database & Reminder",
+"Khusus Owner": "Owner only",
+"Memuat status database...": "Loading database status...",
+"Database dipakai": "Database in use",
+"Sambungan Supabase": "Supabase connection",
+"Terhubung": "Connected",
+"Gagal terhubung": "Connection failed",
+"Belum dihubungkan": "Not connected yet",
+"Salinan ke spreadsheet terakhir": "Last copy to spreadsheet",
+"Data terakhir disimpan": "Last data saved",
+"Ukuran database": "Database size",
+"Data keluar bulan ini": "Data transfer this month",
+"Sedang diproses. Jangan tutup halaman ini.": "In progress. Do not close this page.",
+"Menyiapkan": "Preparing",
+"Menyalin perubahan terakhir": "Copying the latest changes",
+"Menyalin ke spreadsheet": "Copying to the spreadsheet",
+"Mencocokkan spreadsheet": "Checking the spreadsheet",
+"Pindah database": "Switch database",
+"Spreadsheet disalin otomatis tiap 15 menit. Selama memakai Supabase, jangan mengubah isi spreadsheet langsung.": "The spreadsheet is updated automatically every 15 minutes. While using Supabase, do not edit the spreadsheet directly.",
+"Kembali ke Spreadsheet": "Return to Spreadsheet",
+"Kembali darurat (pakai salinan terakhir)": "Emergency return (use the last copy)",
+"Otomatis": "Automatic",
+"1. Hubungkan": "1. Connect",
+"2. Pindah ke Supabase": "2. Move to Supabase",
+"Pengingat": "Reminder",
+"Dikirim bila 5 hari tidak ada data yang disimpan, atau bila Supabase tidak bisa dihubungi. Hanya berjalan selama memakai Supabase.": "Sent when no data has been saved for 5 days, or when Supabase cannot be reached. Runs only while using Supabase.",
+"No. WhatsApp": "WhatsApp number",
+"Token Fonnte": "Fonnte token",
+"Simpan Pengingat": "Save Reminder",
+"Simpan & Kirim Tes": "Save & Send Test",
+"Pindah database ke Supabase?": "Move the database to Supabase?",
+"Semua data disalin lalu dicocokkan per sel. Aplikasi tetap bisa dipakai. Bila ada yang tidak cocok, database tidak jadi dipindah.": "All data is copied and checked cell by cell. The app stays usable. If anything does not match, the database is not moved.",
+"Pindah": "Move",
+"Kembali ke spreadsheet?": "Return to the spreadsheet?",
+"Memakai salinan spreadsheet terakhir. Data yang disimpan setelah salinan itu masih ada di Supabase dan belum terlihat di aplikasi.": "Uses the last spreadsheet copy. Data saved after that copy is still in Supabase and will not be visible in the app yet.",
+"Data terbaru dari Supabase disalin ke spreadsheet dan dicocokkan, lalu aplikasi kembali memakai spreadsheet.": "The latest Supabase data is copied to the spreadsheet and checked, then the app uses the spreadsheet again.",
+"Terhubung ke Supabase.": "Connected to Supabase.",
+"Pengingat disimpan.": "Reminder saved.",
+"Alamat email tidak benar.": "The email address is not valid.",
+"Nomor WhatsApp tidak benar.": "The WhatsApp number is not valid.",
+"Database sudah di Supabase.": "The database is already on Supabase.",
+"Database sudah di spreadsheet.": "The database is already on the spreadsheet.",
+"Pemindahan sedang berjalan. Tunggu sampai selesai.": "The move is still running. Wait until it finishes.",
+"Hanya Owner yang dapat mengatur database.": "Only the Owner can manage the database.",
+"Kembali ke spreadsheet dulu sebelum mengganti proyek Supabase.": "Return to the spreadsheet before changing the Supabase project.",
+"Alamat Supabase harus seperti https://xxxx.supabase.co": "The Supabase address must look like https://xxxx.supabase.co",
+"Jangan pakai kunci rahasia (sb_secret). Pakai Publishable key (sb_publishable).": "Do not use the secret key (sb_secret). Use the publishable key (sb_publishable).",
+"Publishable key harus diawali sb_publishable_": "The publishable key must start with sb_publishable_",
+"Isi Publishable key proyek Supabase ini.": "Enter the publishable key of this Supabase project.",
+"Kunci Smart IE tidak cocok dengan proyek Supabase ini.": "The Smart IE key does not match this Supabase project.",
+"SETUP_SUPABASE.sql belum dijalankan di proyek Supabase ini.": "SETUP_SUPABASE.sql has not been run in this Supabase project.",
+"Supabase belum dihubungkan. Isi alamat dan kunci di Pengaturan > Database & Pengingat.": "Supabase is not connected yet. Enter the address and key in Settings > Database & Reminder.",
+"Database baru saja dipindah ke spreadsheet. Coba lagi.": "The database was just moved to the spreadsheet. Try again.",
+"NetworkError: database Supabase tidak bisa dihubungi. Data belum tersimpan.": "NetworkError: the Supabase database cannot be reached. Data not saved.",
+"email dan WhatsApp belum diisi.": "email and WhatsApp are not filled in.",
+"Riwayat": "History",
+"Email": "Email",
 "Semua Style (Master)": "All Styles (Master)",
 "Style Jalan (Status J)": "Running Styles (Status J)",
 "Style yang Jalan (Status J)": "Running Styles (Status J)",
@@ -29636,6 +29774,63 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "NetworkError: tidak dapat terhubung ke server.": "NetworkError: \uc11c\ubc84\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
 "Terlalu banyak percobaan untuk akun ini. Coba lagi dalam 5 menit.": "\uc774 \uacc4\uc815\uc758 \uc2dc\ub3c4 \ud69f\uc218\uac00 \ub108\ubb34 \ub9ce\uc2b5\ub2c8\ub2e4. 5\ubd84 \ud6c4 \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.",
 "Tersambung ke server Smart IE": "Smart IE \uc11c\ubc84\uc5d0 \uc5f0\uacb0\ub428",
+"Database & Pengingat": "\ub370\uc774\ud130\ubca0\uc774\uc2a4 \ubc0f \uc54c\ub9bc",
+"Khusus Owner": "Owner \uc804\uc6a9",
+"Memuat status database...": "\ub370\uc774\ud130\ubca0\uc774\uc2a4 \uc0c1\ud0dc \ubd88\ub7ec\uc624\ub294 \uc911...",
+"Database dipakai": "\uc0ac\uc6a9 \uc911\uc778 \ub370\uc774\ud130\ubca0\uc774\uc2a4",
+"Sambungan Supabase": "Supabase \uc5f0\uacb0",
+"Terhubung": "\uc5f0\uacb0\ub428",
+"Gagal terhubung": "\uc5f0\uacb0 \uc2e4\ud328",
+"Belum dihubungkan": "\uc544\uc9c1 \uc5f0\uacb0\ub418\uc9c0 \uc54a\uc74c",
+"Salinan ke spreadsheet terakhir": "\uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ub9c8\uc9c0\ub9c9 \ubcf5\uc0ac",
+"Data terakhir disimpan": "\ub9c8\uc9c0\ub9c9 \ub370\uc774\ud130 \uc800\uc7a5",
+"Ukuran database": "\ub370\uc774\ud130\ubca0\uc774\uc2a4 \ud06c\uae30",
+"Data keluar bulan ini": "\uc774\ubc88 \ub2ec \uc804\uc1a1\ub7c9",
+"Sedang diproses. Jangan tutup halaman ini.": "\ucc98\ub9ac \uc911\uc785\ub2c8\ub2e4. \uc774 \ud398\uc774\uc9c0\ub97c \ub2eb\uc9c0 \ub9c8\uc138\uc694.",
+"Menyiapkan": "\uc900\ube44 \uc911",
+"Menyalin perubahan terakhir": "\ucd5c\uadfc \ubcc0\uacbd \uc0ac\ud56d \ubcf5\uc0ac \uc911",
+"Menyalin ke spreadsheet": "\uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ubcf5\uc0ac \uc911",
+"Mencocokkan spreadsheet": "\uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8 \ub300\uc870 \uc911",
+"Pindah database": "\ub370\uc774\ud130\ubca0\uc774\uc2a4 \uc804\ud658",
+"Spreadsheet disalin otomatis tiap 15 menit. Selama memakai Supabase, jangan mengubah isi spreadsheet langsung.": "\uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub294 15\ubd84\ub9c8\ub2e4 \uc790\ub3d9\uc73c\ub85c \ubcf5\uc0ac\ub429\ub2c8\ub2e4. Supabase \uc0ac\uc6a9 \uc911\uc5d0\ub294 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub97c \uc9c1\uc811 \uc218\uc815\ud558\uc9c0 \ub9c8\uc138\uc694.",
+"Kembali ke Spreadsheet": "\uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ub3cc\uc544\uac00\uae30",
+"Kembali darurat (pakai salinan terakhir)": "\uae34\uae09 \ubcf5\uadc0 (\ub9c8\uc9c0\ub9c9 \ubcf5\uc0ac\ubcf8 \uc0ac\uc6a9)",
+"Otomatis": "\uc790\ub3d9",
+"1. Hubungkan": "1. \uc5f0\uacb0",
+"2. Pindah ke Supabase": "2. Supabase\ub85c \uc804\ud658",
+"Pengingat": "\uc54c\ub9bc",
+"Dikirim bila 5 hari tidak ada data yang disimpan, atau bila Supabase tidak bisa dihubungi. Hanya berjalan selama memakai Supabase.": "5\uc77c \ub3d9\uc548 \uc800\uc7a5\ub41c \ub370\uc774\ud130\uac00 \uc5c6\uac70\ub098 Supabase\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc744 \ub54c \uc804\uc1a1\ub429\ub2c8\ub2e4. Supabase \uc0ac\uc6a9 \uc911\uc5d0\ub9cc \uc791\ub3d9\ud569\ub2c8\ub2e4.",
+"No. WhatsApp": "WhatsApp \ubc88\ud638",
+"Token Fonnte": "Fonnte \ud1a0\ud070",
+"Simpan Pengingat": "\uc54c\ub9bc \uc800\uc7a5",
+"Simpan & Kirim Tes": "\uc800\uc7a5 \ud6c4 \ud14c\uc2a4\ud2b8 \uc804\uc1a1",
+"Pindah database ke Supabase?": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\ub97c Supabase\ub85c \uc804\ud658\ud560\uae4c\uc694?",
+"Semua data disalin lalu dicocokkan per sel. Aplikasi tetap bisa dipakai. Bila ada yang tidak cocok, database tidak jadi dipindah.": "\ubaa8\ub4e0 \ub370\uc774\ud130\ub97c \ubcf5\uc0ac\ud55c \ub4a4 \uc140 \ub2e8\uc704\ub85c \ub300\uc870\ud569\ub2c8\ub2e4. \uc571\uc740 \uacc4\uc18d \uc0ac\uc6a9\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4. \uc77c\uce58\ud558\uc9c0 \uc54a\ub294 \ud56d\ubaa9\uc774 \uc788\uc73c\uba74 \uc804\ud658\ub418\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+"Pindah": "\uc804\ud658",
+"Kembali ke spreadsheet?": "\uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ub3cc\uc544\uac08\uae4c\uc694?",
+"Memakai salinan spreadsheet terakhir. Data yang disimpan setelah salinan itu masih ada di Supabase dan belum terlihat di aplikasi.": "\ub9c8\uc9c0\ub9c9 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8 \ubcf5\uc0ac\ubcf8\uc744 \uc0ac\uc6a9\ud569\ub2c8\ub2e4. \uadf8 \uc774\ud6c4 \uc800\uc7a5\ub41c \ub370\uc774\ud130\ub294 Supabase\uc5d0 \ub0a8\uc544 \uc788\uc73c\uba70 \uc571\uc5d0\ub294 \uc544\uc9c1 \ud45c\uc2dc\ub418\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+"Data terbaru dari Supabase disalin ke spreadsheet dan dicocokkan, lalu aplikasi kembali memakai spreadsheet.": "Supabase\uc758 \ucd5c\uc2e0 \ub370\uc774\ud130\ub97c \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ubcf5\uc0ac\ud574 \ub300\uc870\ud55c \ub4a4 \uc571\uc774 \ub2e4\uc2dc \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub97c \uc0ac\uc6a9\ud569\ub2c8\ub2e4.",
+"Terhubung ke Supabase.": "Supabase\uc5d0 \uc5f0\uacb0\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+"Pengingat disimpan.": "\uc54c\ub9bc\uc774 \uc800\uc7a5\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+"Alamat email tidak benar.": "\uc774\uba54\uc77c \uc8fc\uc18c\uac00 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+"Nomor WhatsApp tidak benar.": "WhatsApp \ubc88\ud638\uac00 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+"Database sudah di Supabase.": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 \uc774\ubbf8 Supabase\uc5d0 \uc788\uc2b5\ub2c8\ub2e4.",
+"Database sudah di spreadsheet.": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 \uc774\ubbf8 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\uc5d0 \uc788\uc2b5\ub2c8\ub2e4.",
+"Pemindahan sedang berjalan. Tunggu sampai selesai.": "\uc804\ud658\uc774 \uc9c4\ud589 \uc911\uc785\ub2c8\ub2e4. \ub05d\ub0a0 \ub54c\uae4c\uc9c0 \uae30\ub2e4\ub9ac\uc138\uc694.",
+"Hanya Owner yang dapat mengatur database.": "Owner\ub9cc \ub370\uc774\ud130\ubca0\uc774\uc2a4\ub97c \uad00\ub9ac\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+"Kembali ke spreadsheet dulu sebelum mengganti proyek Supabase.": "Supabase \ud504\ub85c\uc81d\ud2b8\ub97c \ubcc0\uacbd\ud558\uae30 \uc804\uc5d0 \uba3c\uc800 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ub3cc\uc544\uac00\uc138\uc694.",
+"Alamat Supabase harus seperti https://xxxx.supabase.co": "Supabase \uc8fc\uc18c\ub294 https://xxxx.supabase.co \ud615\uc2dd\uc774\uc5b4\uc57c \ud569\ub2c8\ub2e4",
+"Jangan pakai kunci rahasia (sb_secret). Pakai Publishable key (sb_publishable).": "\ube44\ubc00 \ud0a4(sb_secret)\ub97c \uc0ac\uc6a9\ud558\uc9c0 \ub9c8\uc138\uc694. Publishable key(sb_publishable)\ub97c \uc0ac\uc6a9\ud558\uc138\uc694.",
+"Publishable key harus diawali sb_publishable_": "Publishable key\ub294 sb_publishable_\ub85c \uc2dc\uc791\ud574\uc57c \ud569\ub2c8\ub2e4",
+"Isi Publishable key proyek Supabase ini.": "\uc774 Supabase \ud504\ub85c\uc81d\ud2b8\uc758 Publishable key\ub97c \uc785\ub825\ud558\uc138\uc694.",
+"Kunci Smart IE tidak cocok dengan proyek Supabase ini.": "Smart IE \ud0a4\uac00 \uc774 Supabase \ud504\ub85c\uc81d\ud2b8\uc640 \uc77c\uce58\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+"SETUP_SUPABASE.sql belum dijalankan di proyek Supabase ini.": "\uc774 Supabase \ud504\ub85c\uc81d\ud2b8\uc5d0\uc11c SETUP_SUPABASE.sql\uc774 \uc544\uc9c1 \uc2e4\ud589\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4.",
+"Supabase belum dihubungkan. Isi alamat dan kunci di Pengaturan > Database & Pengingat.": "Supabase\uac00 \uc544\uc9c1 \uc5f0\uacb0\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4. \uc124\uc815 > \ub370\uc774\ud130\ubca0\uc774\uc2a4 \ubc0f \uc54c\ub9bc\uc5d0\uc11c \uc8fc\uc18c\uc640 \ud0a4\ub97c \uc785\ub825\ud558\uc138\uc694.",
+"Database baru saja dipindah ke spreadsheet. Coba lagi.": "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 \ubc29\uae08 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \uc804\ud658\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.",
+"NetworkError: database Supabase tidak bisa dihubungi. Data belum tersimpan.": "NetworkError: Supabase \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \ub370\uc774\ud130\uac00 \uc800\uc7a5\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4.",
+"email dan WhatsApp belum diisi.": "\uc774\uba54\uc77c\uacfc WhatsApp\uc774 \uc785\ub825\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4.",
+"Riwayat": "\uae30\ub85d",
+"Email": "\uc774\uba54\uc77c",
 "Semua Style (Master)": "\uc804\uccb4 \uc2a4\ud0c0\uc77c (\ub9c8\uc2a4\ud130)",
 "Style Jalan (Status J)": "\uac00\ub3d9 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
 "Style yang Jalan (Status J)": "\uac00\ub3d9 \uc911\uc778 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
@@ -30094,6 +30289,22 @@ RULES_X = [
 [new RegExp("^Excel diunduh: (.*?)$"), "Excel downloaded: $<1>", "Excel \ub2e4\uc6b4\ub85c\ub4dc\ub428: $<1>"],
 [new RegExp("^Koneksi ke server gagal: (.*?)$"), "Server connection failed: $<1>", "\uc11c\ubc84 \uc5f0\uacb0 \uc2e4\ud328: $<1>"],
 [new RegExp("^Fungsi tidak dikenal: (.*?)$"), "Unknown function: $<1>", "\uc54c \uc218 \uc5c6\ub294 \uae30\ub2a5: $<1>"],
+[new RegExp("^Menyalin (.*?) \\((.*?)/(.*?)\\)$"), "Copying $<1> ($<2>/$<3>)", "$<1> \ubcf5\uc0ac \uc911 ($<2>/$<3>)"],
+[new RegExp("^Mencocokkan (.*?)$"), "Checking $<1>", "$<1> \ub300\uc870 \uc911"],
+[new RegExp("^(.*?) pesan percobaan dikirim\\.$"), "$<1> test messages sent.", "\ud14c\uc2a4\ud2b8 \uba54\uc2dc\uc9c0 $<1>\uac74\uc744 \ubcf4\ub0c8\uc2b5\ub2c8\ub2e4."],
+[new RegExp("^Tes gagal: (.*?)$"), "Test failed: $<1>", "\ud14c\uc2a4\ud2b8 \uc2e4\ud328: $<1>"],
+[new RegExp("^Database sekarang di Supabase: (.*?) tabel, ([\\d.,]+) baris, semua sel sudah dicocokkan\\.$"), "The database is now on Supabase: $<1> tables, $<2> rows, every cell checked.", "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 Supabase\ub85c \uc804\ud658\ub418\uc5c8\uc2b5\ub2c8\ub2e4: \ud14c\uc774\ube14 $<1>\uac1c, $<2>\ud589, \ubaa8\ub4e0 \uc140 \ub300\uc870 \uc644\ub8cc."],
+[new RegExp("^Database sekarang di Supabase: (.*?) tabel, ([\\d.,]+) baris, semua sel sudah dicocokkan\\. ([\\d.,]+) baris yang belum sempat tersalin saat kembali darurat dicatat di sheet DB_SELISIH\\.$"), "The database is now on Supabase: $<1> tables, $<2> rows, every cell checked. $<3> rows that were not copied during the emergency return are listed in the DB_SELISIH sheet.", "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 Supabase\ub85c \uc804\ud658\ub418\uc5c8\uc2b5\ub2c8\ub2e4: \ud14c\uc774\ube14 $<1>\uac1c, $<2>\ud589, \ubaa8\ub4e0 \uc140 \ub300\uc870 \uc644\ub8cc. \uae34\uae09 \ubcf5\uadc0 \ub54c \ubcf5\uc0ac\ub418\uc9c0 \uc54a\uc740 $<3>\ud589\uc740 DB_SELISIH \uc2dc\ud2b8\uc5d0 \uae30\ub85d\ub418\uc5c8\uc2b5\ub2c8\ub2e4."],
+[new RegExp("^Database kembali ke spreadsheet: (.*?) tabel, semua sel sudah dicocokkan\\.$"), "The database is back on the spreadsheet: $<1> tables, every cell checked.", "\ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ub3cc\uc544\uc654\uc2b5\ub2c8\ub2e4: \ud14c\uc774\ube14 $<1>\uac1c, \ubaa8\ub4e0 \uc140 \ub300\uc870 \uc644\ub8cc."],
+[new RegExp("^Kembali ke spreadsheet memakai salinan (.*?)\\. Data yang disimpan setelah itu masih ada di Supabase\\.$"), "Returned to the spreadsheet using the copy from $<1>. Data saved after that is still in Supabase.", "$<1> \ubcf5\uc0ac\ubcf8\uc73c\ub85c \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\uc5d0 \ubcf5\uadc0\ud588\uc2b5\ub2c8\ub2e4. \uc774\ud6c4 \uc800\uc7a5\ub41c \ub370\uc774\ud130\ub294 Supabase\uc5d0 \ub0a8\uc544 \uc788\uc2b5\ub2c8\ub2e4."],
+[new RegExp("^Pemeriksaan gagal, database TIDAK dipindah: (.*?)$"), "Check failed, the database was NOT moved: $<1>", "\ub300\uc870 \uc2e4\ud328, \ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 \uc804\ud658\ub418\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4: $<1>"],
+[new RegExp("^Penyalinan belum selesai \\((.*?) dari (.*?) tabel\\)\\. Tekan Pindah ke Supabase sekali lagi untuk melanjutkan\\.$"), "Copying is not finished ($<1> of $<2> tables). Press Move to Supabase again to continue.", "\ubcf5\uc0ac\uac00 \uc544\uc9c1 \ub05d\ub098\uc9c0 \uc54a\uc558\uc2b5\ub2c8\ub2e4 ($<2>\uac1c \ud14c\uc774\ube14 \uc911 $<1>\uac1c). \uacc4\uc18d\ud558\ub824\uba74 Supabase\ub85c \uc804\ud658\uc744 \ub2e4\uc2dc \ub204\ub974\uc138\uc694."],
+[new RegExp("^NetworkError: database Supabase tidak bisa dihubungi \\((.*?)\\)$"), "NetworkError: the Supabase database cannot be reached ($<1>)", "NetworkError: Supabase \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4 ($<1>)"],
+[new RegExp("^database Supabase tidak bisa dihubungi \\((.*?)\\)$"), "the Supabase database cannot be reached ($<1>)", "Supabase \ub370\uc774\ud130\ubca0\uc774\uc2a4\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4 ($<1>)"],
+[new RegExp("^(.*?) \\- Database sekarang di Supabase: (.*?) tabel, ([\\d.,]+) baris, semua sel sudah dicocokkan\\. \\((.*?), (.*?) detik\\)$"), "$<1> - The database is now on Supabase: $<2> tables, $<3> rows, every cell checked. ($<4>, $<5> seconds)", "$<1> - \ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 Supabase\ub85c \uc804\ud658\ub428: \ud14c\uc774\ube14 $<2>\uac1c, $<3>\ud589, \ubaa8\ub4e0 \uc140 \ub300\uc870 \uc644\ub8cc. ($<4>, $<5>\ucd08)"],
+[new RegExp("^(.*?) \\- Database kembali ke spreadsheet: (.*?) tabel, semua sel sudah dicocokkan\\. \\((.*?)\\)$"), "$<1> - The database is back on the spreadsheet: $<2> tables, every cell checked. ($<3>)", "$<1> - \ub370\uc774\ud130\ubca0\uc774\uc2a4\uac00 \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\ub85c \ubcf5\uadc0\ub428: \ud14c\uc774\ube14 $<2>\uac1c, \ubaa8\ub4e0 \uc140 \ub300\uc870 \uc644\ub8cc. ($<3>)"],
+[new RegExp("^(.*?) \\- Kembali ke spreadsheet memakai salinan (.*?)\\. Data yang disimpan setelah itu masih ada di Supabase\\. \\((.*?)\\)$"), "$<1> - Returned to the spreadsheet using the copy from $<2>. Data saved after that is still in Supabase. ($<3>)", "$<1> - $<2> \ubcf5\uc0ac\ubcf8\uc73c\ub85c \uc2a4\ud504\ub808\ub4dc\uc2dc\ud2b8\uc5d0 \ubcf5\uadc0\ud568. \uc774\ud6c4 \uc800\uc7a5\ub41c \ub370\uc774\ud130\ub294 Supabase\uc5d0 \ub0a8\uc544 \uc788\uc2b5\ub2c8\ub2e4. ($<3>)"],
+[new RegExp("^Email: (.*?)$"), "Email: $<1>", "\uc774\uba54\uc77c: $<1>"],
 [new RegExp("^([\\d.,]+) style jalan belum punya CT$"), "$<1> running styles have no CT yet", "\uac00\ub3d9 \uc2a4\ud0c0\uc77c $<1>\uac1c\uc5d0 CT\uac00 \uc5c6\uc2b5\ub2c8\ub2e4"],
 [new RegExp("^RATA\\-RATA GLOBAL \\(\u00f7 (.*?) J\\)$"), "GLOBAL AVERAGE (\u00f7 $<1> J)", "\uc804\uccb4 \ud3c9\uade0 (\u00f7 $<1> J)"],
 [new RegExp("^1 style = ([\\d.,]+) proses$"), "1 style = $<1> processes", "\uc2a4\ud0c0\uc77c 1\uac1c = \uacf5\uc815 $<1>\uac1c"],
