@@ -16519,7 +16519,6 @@ window.dpoBuildDay = function (date) {
 window.renderDpo = function () {
   var P = window.dpo, el = window.$id('dpo-body');
   if (!el) return;
-  window.$id('dpo-admin').classList.toggle('hidden', !window.isAdmin());
   ['daily', 'sum'].forEach(function (t) { var b = window.$id('dpo-tab-' + t); if (b) b.classList.toggle('on', P.tab === t); });
   if (!P.loaded) {
     el.innerHTML = '<div class="card p-8 text-center muted"><i data-lucide="loader" class="mx-auto mb-2 animate-spin"></i>Memuat Daily Potensial Output...</div>';
@@ -16527,12 +16526,11 @@ window.renderDpo = function () {
     if (!P.loading) window.dpoLoad('').then(function () { if (window.appState.ui.section === 'dpo') window.renderDpo(); });
     return;
   }
-  window.renderDpoFiles();
   if (P.tab === 'sum') { window.renderDpoSummary(); return; }
   if (P.dates.length && !P.bank) window.dpoLoadBank().then(function () { if (window.appState.ui.section === 'dpo' && P.tab === 'daily') window.renderDpo(); });
   if (!P.dates.length) {
     el.innerHTML = '<div class="card p-8 text-center"><i data-lucide="file-spreadsheet" class="mx-auto mb-2 text-[#006B28]" style="width:34px;height:34px"></i><div class="font-semibold">Belum ada data produksi 3 hari terakhir.</div>' +
-      '<p class="text-[13px] muted mt-1 max-w-xl mx-auto">Laporan harian hanya membaca file produksi mulai <b>' + window.esc(window.dpoFmtDate(P.lim)) + '</b>. ' + (window.isAdmin() ? 'Klik Upload File Produksi di atas. Riwayat style tetap ada di tab Summary.' : 'Data akan muncul setelah Admin memproses file produksi. Riwayat style tetap ada di tab Summary.') + '</p></div>';
+      '<p class="text-[13px] muted mt-1 max-w-xl mx-auto">Laporan harian hanya membaca file produksi mulai <b>' + window.esc(window.dpoFmtDate(P.lim)) + '</b>. ' + 'Data akan muncul setelah Laporan Produksi di-upload di Reward System. Riwayat style tetap ada di tab Summary.' + '</p></div>';
     window.icons(); return;
   }
   var E = window.esc, f0 = function (n) { return n > 0 ? String(Math.round(n)) : '-'; }, f1 = function (n) { return n > 0 ? (Math.round(n * 10) / 10).toString() : '-'; };
@@ -16620,12 +16618,6 @@ window.dpoPickDate = function (d, typed) {
 };
 window.dpoTab = function (t) { window.dpo.tab = t; window.renderDpo(); };
 
-/* ---------- progres upload file produksi ---------- */
-window.renderDpoFiles = function () {
-  var P = window.dpo, el = window.$id('dpo-files'), b = window.$id('dpo-up');
-  if (b) b.disabled = !!P.proc;
-  if (el) el.innerHTML = P.proc ? '<div class="card-tint p-3"><div class="h-2 rounded-full bg-[#E2EBE5] overflow-hidden"><div class="h-2 bg-[#006B28]" style="width:' + Math.round(P.proc.done / P.proc.total * 100) + '%"></div></div><div class="text-[12.5px] muted mt-1">' + window.esc(P.proc.msg || '') + '</div></div>' : '';
-};
 window.dpoKnownStyles = function () {
   var k = {};
   (window.appState.db.styles || []).forEach(function (s) { var v = window.styleKey(s.Style); if (v) k[v] = 1; });
@@ -16673,32 +16665,6 @@ window.prodSave = function (p, name) {
 };
 /** Data DPO yang sudah dimuat dibuang supaya dibaca ulang dari server */
 window.dpoStale = function () { var P = window.dpo; P.bank = null; P.loaded = false; P.cache = {}; P.legacy = null; window.dpoFobHints = null; };
-
-/* ---------- upload file produksi manual ---------- */
-window.dpoUploadProd = function () {
-  window.pickFilesDialog({ accept: '.xlsx,.xlsm,.xls', multi: true, title: 'Upload File Produksi' }, function (files) {
-    var P = window.dpo, ok = [], fail = [];
-    files = Array.prototype.slice.call(files || []);
-    if (P.proc || !files.length) return;
-    P.proc = { total: files.length, done: 0, msg: 'Menyiapkan...' };
-    var draw = function () { if (window.appState.ui.section === 'dpo') window.renderDpoFiles(); };
-    draw();
-    files.reduce(function (Q, f, i) {
-      return Q.then(function () { P.proc.msg = 'Memproses ' + f.name + ' (' + (i + 1) + '/' + files.length + ')...'; draw(); return window.readFileBuf(f); })
-        .then(function (u8) { return window.dpoParseXlsx(u8, f.name); }).then(function (p) { return window.prodSave(p, f.name); })
-        .then(function (r) { ok.push(r); }).catch(function (e) { fail.push(f.name + ' - ' + (e && e.message || e)); })
-        .then(function () { P.proc.done = i + 1; draw(); });
-    }, Promise.resolve()).then(function () {
-      P.proc = null;
-      if (!ok.length) { draw(); window.toast('error', 'File produksi tidak dapat dibaca: ' + fail.join('; ')); return; }
-      window.toast(fail.length ? 'warn' : 'success', ok.length + ' file produksi diproses' + (fail.length ? ', gagal: ' + fail.join('; ') : '.'));
-      var max = ok.reduce(function (m, r) { return r.date > m ? r.date : m; }, ''), chg = ok.reduce(function (a, r) { return a + (r.changed || []).length; }, 0);
-      if (chg) window.toast('info', chg + ' line ganti style dominan (masuk Summary).');
-      window.dpoStale();
-      if (window.appState.ui.section === 'dpo') window.dpoLoad(max).then(function () { window.renderDpo(); });
-    });
-  });
-};
 
 /* ---------- import file laporan lama (DAILY_POTENTIAL_OUTPUT_REPORT.xlsx) ---------- */
 window.dpoNormH = function (v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, ''); };
@@ -17051,7 +17017,7 @@ var RW_WEEK_H = ['Week_ID', 'Label', 'Month', 'Week_No', 'From_Date', 'To_Date',
 var RW_R = dpoIdx_(RW_DAILY_H), RW_W = dpoIdx_(RW_WEEK_H);
 
 var RW_FOLDERS_DEFAULT = {
-  prod: '193NBULIEdOMvV41MCuz33zc36Yut9SAY',
+  prod: '',
   abs: '1wkjmeZyDDoABkts9OhRClUvau7aszYP6',
   qrs: '1dyyxemkL8S-9Dfvgp5lE42YZg9Y3a3uv',
   inv: '15xf9k-R-l-mEhr7DUoyN9_J4XJaxRiiL'
@@ -18111,7 +18077,10 @@ window.rwParseWorkbook = function (u8, fileName, kind, fromDate, toDate, cfg) {
     if ((kind === 'abs' || kind === 'qrs') && names.length > 1) {
       names.forEach(function (sn) { if (rwTabDateForPeriod_(sn, fallbackYm, fromDate, toDate) || rwNormDate_(sn, fallbackYm)) datedTabCnt++; });
     }
-    names.forEach(function (sName) {
+    // tanggal tiap tab: dipakai mengenali tab ganda & tab sisa bulan sebelumnya
+    var tabTgl = names.map(function (sn) { return rwTabDateForPeriod_(sn, fallbackYm, fromDate, toDate); }), tab1 = -1;
+    tabTgl.forEach(function (d, i) { if (tab1 < 0 && d && d.slice(8) === '01') tab1 = i; });
+    names.forEach(function (sName, iTab) {
       if (names.length > 1 && /^(summary|rekap|grafik|chart|template|ketentuan|menu|pivot|dashboard|master|database|karyawan|data\s*kar|list\b|index\b)/i.test(sName) && !/output\s*pcs|\bnos\b|spm/i.test(sName)) return;
       if (kind === 'inv' && names.length > 1 && !/output\s*pcs|\bnos\b|spm|gedung|prod|sewing|stock|stok|inventory/i.test(sName) && !rwNormDate_(sName, fallbackYm)) {
         if (names.some(function (n) { return /output\s*pcs|\bnos\b|spm\s*[123]/i.test(n); })) return;
@@ -18125,6 +18094,9 @@ window.rwParseWorkbook = function (u8, fileName, kind, fromDate, toDate, cfg) {
       var get = function (r, c) { var cell = ws[enc({ r: r, c: c })]; return cell && cell.t !== 'e' ? cell.v : ''; };
       var dtCell = '';
       for (var rr0 = 0; rr0 < Math.min(nR, 15) && !dtCell; rr0++) for (var cc0 = 0; cc0 < Math.min(mC, 30) && !dtCell; cc0++) dtCell = rwNormDate_(get(rr0, cc0), '');
+      // Nama tab hanya angka tetapi isinya bertanggal sama di bulan lain = sisa bulan lalu: lewati bila tanggal itu punya tab lain, letaknya sebelum tab 01, atau belum terjadi
+      if ((kind === 'abs' || kind === 'qrs') && tabDate && dtCell && /^\d{1,2}$/.test(String(sName).trim()) && dtCell.slice(8) === tabDate.slice(8) && dtCell.slice(0, 7) !== tabDate.slice(0, 7) &&
+        (tabTgl.some(function (d, i) { return i !== iTab && d === tabDate; }) || (tab1 > -1 && iTab < tab1) || tabDate > window.todayStr())) return;
       // Inventory: tanggal di nama file/tab lebih dipercaya daripada sel tanggal (sheet harian sering disalin dari hari sebelumnya)
       var dt = (tabDate && (kind === 'qrs' || kind === 'abs') ? tabDate : '') || (kind === 'inv' ? tabDate || fileDate : '') || dtCell || tabDate || fileDate;
       for (var rr = 0; rr < Math.min(nR, 15) && !dt; rr++) for (var cc = 0; cc < Math.min(mC, 30) && !dt; cc++) dt = rwNormDate_(get(rr, cc), fallbackYm);
@@ -28973,6 +28945,8 @@ Object.assign(EN, {"Konfirmasi": "Confirmation",
 "Semua tabel sudah tersalin, tinggal langkah terakhir. Tekan Pindah ke Supabase sekali lagi.": "All tables are copied, only the last step remains. Press Move to Supabase again.",
 "Proses di server berhenti. Tekan tombolnya sekali lagi untuk melanjutkan.": "The server process stopped. Press the button again to continue.",
 "Mengunduh data (pertama kali di perangkat ini)...": "Downloading data (first time on this device)...",
+"Data diambil dari Laporan Produksi yang di-upload di Reward System.": "Data comes from the Production Report uploaded in the Reward System.",
+"Data akan muncul setelah Laporan Produksi di-upload di Reward System. Riwayat style tetap ada di tab Summary.": "Data will appear after the Production Report is uploaded in the Reward System. Style history remains in the Summary tab.",
 "Semua Style (Master)": "All Styles (Master)",
 "Style Jalan (Status J)": "Running Styles (Status J)",
 "Style yang Jalan (Status J)": "Running Styles (Status J)",
@@ -29865,6 +29839,8 @@ Object.assign(KO, {"Konfirmasi": "\ud655\uc778",
 "Semua tabel sudah tersalin, tinggal langkah terakhir. Tekan Pindah ke Supabase sekali lagi.": "\ubaa8\ub4e0 \ud14c\uc774\ube14\uc774 \ubcf5\uc0ac\ub418\uc5c8\uace0 \ub9c8\uc9c0\ub9c9 \ub2e8\uacc4\ub9cc \ub0a8\uc558\uc2b5\ub2c8\ub2e4. Supabase\ub85c \uc804\ud658\uc744 \ub2e4\uc2dc \ub204\ub974\uc138\uc694.",
 "Proses di server berhenti. Tekan tombolnya sekali lagi untuk melanjutkan.": "\uc11c\ubc84 \uc791\uc5c5\uc774 \uc911\ub2e8\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \uacc4\uc18d\ud558\ub824\uba74 \ubc84\ud2bc\uc744 \ub2e4\uc2dc \ub204\ub974\uc138\uc694.",
 "Mengunduh data (pertama kali di perangkat ini)...": "\ub370\uc774\ud130 \ub2e4\uc6b4\ub85c\ub4dc \uc911 (\uc774 \uae30\uae30\uc5d0\uc11c \ucc98\uc74c)...",
+"Data diambil dari Laporan Produksi yang di-upload di Reward System.": "\ub370\uc774\ud130\ub294 Reward System\uc5d0 \uc5c5\ub85c\ub4dc\ub41c \uc0dd\uc0b0 \ubcf4\uace0\uc11c\uc5d0\uc11c \uac00\uc838\uc635\ub2c8\ub2e4.",
+"Data akan muncul setelah Laporan Produksi di-upload di Reward System. Riwayat style tetap ada di tab Summary.": "Reward System\uc5d0 \uc0dd\uc0b0 \ubcf4\uace0\uc11c\ub97c \uc5c5\ub85c\ub4dc\ud558\uba74 \ub370\uc774\ud130\uac00 \ud45c\uc2dc\ub429\ub2c8\ub2e4. \uc2a4\ud0c0\uc77c \uc774\ub825\uc740 Summary \ud0ed\uc5d0 \uadf8\ub300\ub85c \uc788\uc2b5\ub2c8\ub2e4.",
 "Semua Style (Master)": "\uc804\uccb4 \uc2a4\ud0c0\uc77c (\ub9c8\uc2a4\ud130)",
 "Style Jalan (Status J)": "\uac00\ub3d9 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",
 "Style yang Jalan (Status J)": "\uac00\ub3d9 \uc911\uc778 \uc2a4\ud0c0\uc77c (\uc0c1\ud0dc J)",

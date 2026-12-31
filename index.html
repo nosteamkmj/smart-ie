@@ -844,16 +844,13 @@
       <section id="sec-dpo" class="section hidden" aria-labelledby="t-dpo">
         <div class="page-head">
           <div><h1 class="h1" id="t-dpo">Daily Potensial Output</h1>
-            <p class="text-[13px] muted mt-1">Style dominan per line dari file produksi harian, dibandingkan dengan target dan potential output hasil cycle time.</p></div>
+            <p class="text-[13px] muted mt-1">Style dominan per line dari file produksi harian, dibandingkan dengan target dan potential output hasil cycle time.</p>
+            <p class="text-[13px] muted">Data diambil dari Laporan Produksi yang di-upload di Reward System.</p></div>
           <div class="flex flex-wrap gap-2">
-            <div id="dpo-admin" class="flex flex-wrap gap-2">
-              <button class="btn btn-secondary" id="dpo-up" onclick="window.dpoUploadProd()"><i data-lucide="upload" class="i-sm"></i>Upload File Produksi</button>
-            </div>
             <button class="btn btn-secondary role-capture" onclick="window.openCtCopy()" title="Salin data Cycle Time dari style yang pernah diambil di line ini ke style baru"><i data-lucide="copy" class="i-sm"></i>Salin CT ke Style Baru</button>
             <button class="btn btn-primary" onclick="window.dpoExport()"><i data-lucide="sheet" class="i-sm"></i>Export Excel</button>
           </div>
         </div>
-        <div id="dpo-files" class="mb-3"></div>
         <div class="seg mb-4"><button id="dpo-tab-daily" class="on" onclick="window.dpoTab('daily')">Laporan Harian</button><button id="dpo-tab-sum" onclick="window.dpoTab('sum')">Summary</button></div>
         <div id="dpo-body"></div>
       </section>
